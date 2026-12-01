@@ -666,6 +666,111 @@ else
     addTestResult("JWT signature test with algorithm: ML-DSA", "ML-DSA not supported by this luaossl/OpenSSL build; skipped", true)
 end
 
+-- ML-DSA PEM <-> JWK conversion, roundtrip and JWK thumbprint
+if mldsaSupport then
+    local mldsaPublicKeySizes = { ["ML-DSA-44"] = 1312, ["ML-DSA-65"] = 1952, ["ML-DSA-87"] = 2592 }
+    for _, variant in ipairs({ "ML-DSA-44", "ML-DSA-65", "ML-DSA-87" }) do
+        local kp = mldsaKeyPairs[variant]
+        if kp and kp.privateKey and kp.publicKey then
+            local message = "ML-DSA JWK roundtrip message for " .. variant
+
+            -- PEM to JWK (public)
+            local title = variant .. " public PEM to JWK"
+            local success, pubJwk = pcall(cryptoLite.PEMtoJWK, kp.publicKey)
+            local pubJwkOk = false
+            if success and type(pubJwk) == "table" then
+                local pub = pubJwk.pub and cryptoLite.base64URLDecode(pubJwk.pub) or ""
+                pubJwkOk = pubJwk.kty == "AKP" and pubJwk.alg == variant and pubJwk.crv == nil and #pub == mldsaPublicKeySizes[variant] and pubJwk.priv == nil
+                addTestResult(title, cjson.encode(pubJwk), pubJwkOk)
+            else
+                addTestResult(title, "Failed during PEMtoJWK: " .. logger.dumpAsString(pubJwk), false)
+            end
+
+            -- PEM to JWK (private)
+            title = variant .. " private PEM to JWK"
+            local success, privJwk = pcall(cryptoLite.PEMtoJWK, kp.privateKey)
+            local privJwkOk = false
+            if success and type(privJwk) == "table" then
+                privJwkOk = privJwk.kty == "AKP" and privJwk.alg == variant and privJwk.crv == nil and privJwk.priv ~= nil
+                    and pubJwkOk and privJwk.pub == pubJwk.pub
+                addTestResult(title, cjson.encode(privJwk), privJwkOk)
+            else
+                addTestResult(title, "Failed during PEMtoJWK: " .. logger.dumpAsString(privJwk), false)
+            end
+
+            -- JWK to PEM roundtrip (public): regenerated PEM must verify a signature made with the original private key
+            title = variant .. " public JWK to PEM roundtrip"
+            if pubJwkOk then
+                local success, signature = pcall(cryptoLite.sign, message, kp.privateKey, variant)
+                if success then
+                    local success, regeneratedPublicPEM = pcall(cryptoLite.jwkToPEM, pubJwk)
+                    if success then
+                        local success, verifyResult = pcall(cryptoLite.verify, message, signature, regeneratedPublicPEM, variant)
+                        local ok = success and verifyResult == true
+                        addTestResult(title, regeneratedPublicPEM .. "\nverification result: " .. logger.dumpAsString(verifyResult), ok)
+                    else
+                        addTestResult(title, "Failed during jwkToPEM: " .. logger.dumpAsString(regeneratedPublicPEM), false)
+                    end
+                else
+                    addTestResult(title, "Failed during sign operation: " .. logger.dumpAsString(signature), false)
+                end
+            else
+                addTestResult(title, "Public JWK not available for " .. variant, false)
+            end
+
+            -- JWK to PEM roundtrip (private): sign with regenerated PEM, verify with original public key
+            title = variant .. " private JWK to PEM roundtrip"
+            if privJwkOk then
+                local success, regeneratedPrivatePEM = pcall(cryptoLite.jwkToPEM, privJwk)
+                if success then
+                    local success, signature = pcall(cryptoLite.sign, message, regeneratedPrivatePEM, variant)
+                    if success then
+                        local success, verifyResult = pcall(cryptoLite.verify, message, signature, kp.publicKey, variant)
+                        local ok = success and verifyResult == true
+                        -- converting the regenerated PEM back to a JWK should give the same key material
+                        local success2, privJwk2 = pcall(cryptoLite.PEMtoJWK, regeneratedPrivatePEM)
+                        local sameKey = success2 and type(privJwk2) == "table" and privJwk2.priv == privJwk.priv and privJwk2.pub == privJwk.pub
+                        addTestResult(title, regeneratedPrivatePEM .. "\nverification result: " .. logger.dumpAsString(verifyResult)
+                            .. "\nregenerated PEM converts back to same JWK: " .. tostring(sameKey), ok and sameKey)
+                    else
+                        addTestResult(title, "Failed during sign operation: " .. logger.dumpAsString(signature), false)
+                    end
+                else
+                    addTestResult(title, "Failed during jwkToPEM: " .. logger.dumpAsString(regeneratedPrivatePEM), false)
+                end
+            else
+                addTestResult(title, "Private JWK not available for " .. variant, false)
+            end
+
+            -- JWK thumbprint: SHA-256 of {"alg":..,"kty":"AKP","pub":..}
+            title = variant .. " JWK thumbprint"
+            if pubJwkOk then
+                local success, thumbprint = pcall(cryptoLite.generateJWKThumbprint, pubJwk)
+                if success and type(thumbprint) == "string" then
+                    local expectedJson = '{"alg":"' .. pubJwk.alg .. '","kty":"AKP","pub":"' .. pubJwk.pub .. '"}'
+                    local expectedThumbprint = cryptoLite.sha256(expectedJson)
+                    -- the private JWK thumbprint must be identical because only alg, kty and pub are used
+                    local privThumbprint = privJwkOk and cryptoLite.generateJWKThumbprint(privJwk) or nil
+                    local missingPub = cryptoLite.generateJWKThumbprint({ kty = "AKP", alg = variant })
+                    local ok = thumbprint == expectedThumbprint and #thumbprint == 43
+                        and privThumbprint == thumbprint and missingPub == nil
+                    addTestResult(title, "thumbprint: " .. thumbprint .. "\nexpected: " .. expectedThumbprint
+                        .. "\nprivate JWK thumbprint: " .. tostring(privThumbprint)
+                        .. "\nthumbprint without pub is nil: " .. tostring(missingPub == nil), ok)
+                else
+                    addTestResult(title, "Failed during generateJWKThumbprint: " .. logger.dumpAsString(thumbprint), false)
+                end
+            else
+                addTestResult(title, "Public JWK not available for " .. variant, false)
+            end
+        else
+            addTestResult(variant .. " JWK conversion tests", "Keypair not available for " .. variant, false)
+        end
+    end
+else
+    addTestResult("ML-DSA JWK conversion tests", "ML-DSA not supported by this luaossl/OpenSSL build; skipped", true)
+end
+
 -- JWE creation and validation
 -- only perform this test case if AAD support is available
 if aadSupport then

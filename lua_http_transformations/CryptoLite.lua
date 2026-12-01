@@ -2665,6 +2665,74 @@ local function jwkECToPEM(jwk)
     end
 end
 
+-- Raw sizes (bytes) of ML-DSA public keys and expanded private keys per FIPS 204, by variant.
+-- A 32 byte private value is the key generation seed (xi).
+local MLDSA_PUBLIC_KEY_SIZES = { ["ML-DSA-44"] = 1312, ["ML-DSA-65"] = 1952, ["ML-DSA-87"] = 2592 }
+local MLDSA_EXPANDED_PRIVATE_KEY_SIZES = { ["ML-DSA-44"] = 2560, ["ML-DSA-65"] = 4032, ["ML-DSA-87"] = 4896 }
+local MLDSA_SEED_SIZE = 32
+
+--[[
+    Convert ML-DSA (kty="AKP", alg="ML-DSA-44|65|87") JWK to PEM format
+    @param jwk: AKP JWK object. pub is the raw public key. priv (optional) is the private key and is either
+                the 32 byte seed (preferred) or the full expanded private key.
+    @return PEM: SubjectPublicKeyInfo PEM (no priv) or PKCS#8 PrivateKeyInfo PEM (priv present)
+--]]
+local function jwkMLDSAToPEM(jwk)
+    local variant = jwk.alg
+    local oidDER = MLDSA_OID_DER[variant]
+    if not oidDER then
+        error("CryptoLite.jwkMLDSAToPEM: unsupported AKP alg: " .. tostring(variant))
+    end
+
+    -- AlgorithmIdentifier ::= SEQUENCE { algorithm OID } -- parameters are absent for ML-DSA
+    local algorithmSeq = ber.encode({
+        type = ber.Types.SEQUENCE,
+        data = ber.encode({ type = ber.Types.OBJECT_IDENTIFIER, data = oidDER })
+    })
+
+    local function toPEM(label, derBytes)
+        local b64 = CryptoLite.base64Encode(derBytes)
+        local pem = "-----BEGIN " .. label .. "-----\n"
+        for i = 1, #b64, 64 do
+            pem = pem .. b64:sub(i, i + 63) .. "\n"
+        end
+        return pem .. "-----END " .. label .. "-----"
+    end
+
+    if jwk.priv ~= nil then
+        -- PKCS#8 PrivateKeyInfo ::= SEQUENCE { version INTEGER (0), algorithm, privateKey OCTET STRING }
+        local priv = CryptoLite.base64URLDecode(jwk.priv)
+        local innerBer
+        if #priv == MLDSA_SEED_SIZE then
+            -- seed-only format: [0] IMPLICIT OCTET STRING
+            innerBer = ber.encode({ class = ber.Class.ContextSpecific, type = 0, constructed = false, data = priv })
+        elseif #priv == MLDSA_EXPANDED_PRIVATE_KEY_SIZES[variant] then
+            -- expanded-key-only format: OCTET STRING
+            innerBer = ber.encode({ type = ber.Types.OCTET_STRING, data = priv })
+        else
+            error("CryptoLite.jwkMLDSAToPEM: invalid private key length " .. #priv .. " for " .. variant)
+        end
+
+        local versionBer = ber.encode({ type = ber.Types.INTEGER, data = "\x00" })
+        local privateKeyBer = ber.encode({ type = ber.Types.OCTET_STRING, data = innerBer })
+        local pkcs8Ber = ber.encode({ type = ber.Types.SEQUENCE, data = versionBer .. algorithmSeq .. privateKeyBer })
+        return toPEM("PRIVATE KEY", pkcs8Ber)
+    end
+
+    if jwk.pub == nil then
+        error("CryptoLite.jwkMLDSAToPEM: AKP JWK requires 'pub' (public) or 'priv' (private)")
+    end
+    local pub = CryptoLite.base64URLDecode(jwk.pub)
+    if #pub ~= MLDSA_PUBLIC_KEY_SIZES[variant] then
+        error("CryptoLite.jwkMLDSAToPEM: invalid public key length " .. #pub .. " for " .. variant)
+    end
+
+    -- SubjectPublicKeyInfo ::= SEQUENCE { algorithm, subjectPublicKey BIT STRING (0 unused bits) }
+    local bitStringBer = ber.encode({ type = ber.Types.BIT_STRING, data = "\x00" .. pub })
+    local spkiBer = ber.encode({ type = ber.Types.SEQUENCE, data = algorithmSeq .. bitStringBer })
+    return toPEM("PUBLIC KEY", spkiBer)
+end
+
 --[[
     Convert EC public key data to JWK
     @param publicKeyData: EC public key point data
@@ -2824,6 +2892,14 @@ local function pemPublicToJWK(pem)
     elseif algorithmOID == "\x2a\x86\x48\xce\x3d\x02\x01" then
         -- EC public key
         return pemECPublicToJWK(publicKeyData, curveOID)
+    elseif MLDSA_OID_DER_TO_VARIANT[algorithmOID] then
+        -- ML-DSA public key: the BIT STRING contents are the raw public key bytes
+        local variant = MLDSA_OID_DER_TO_VARIANT[algorithmOID]
+        return {
+            kty = "AKP",
+            alg = variant,
+            pub = CryptoLite.base64URLEncode(publicKeyData)
+        }
     else
         error("CryptoLite.pemPublicToJWK: unsupported algorithm OID")
     end
@@ -2877,6 +2953,8 @@ function CryptoLite.jwkToPEM(jwk)
         return jwkRSAToPEM(jwk)
     elseif kty == "EC" then
         return jwkECToPEM(jwk)
+    elseif kty == "AKP" and MLDSA_OID_DER[jwk.alg] then
+        return jwkMLDSAToPEM(jwk)
     else
         error("CryptoLite.jwkToPEM: unsupported key type: " .. kty)
     end
@@ -3210,11 +3288,59 @@ local function pemRSAPrivateDataToJWK(privateKeyData)
 end
 
 --[[
-    Convert PKCS#8 private key PEM to JWK (handles both RSA and EC)
+    Convert ML-DSA private key data to JWK (from PKCS#8 inner structure)
+    The PKCS#8 privateKey OCTET STRING content is an ML-DSA-PrivateKey CHOICE (RFC 9881):
+      seed        [0] IMPLICIT OCTET STRING (SIZE (32))
+      expandedKey OCTET STRING
+      both        SEQUENCE { seed OCTET STRING (SIZE (32)), expandedKey OCTET STRING }
+    d is the 32 byte seed when available, otherwise the expanded private key. The public key (x) is
+    derived from the full PEM using OpenSSL since it cannot be extracted from the private key encoding.
+    @param privateKeyData: ML-DSA-PrivateKey DER bytes
+    @param variant: ML-DSA variant name
+    @param fullPem: Full PKCS#8 PEM string, used to derive the public key
+    @param preferSeed: (optional, boolean) If true or nil, prefer the 32-byte seed when both seed and expanded key are present. If false, prefer the expanded key.
+    @return jwk: JWK object
+--]]
+local function pemMLDSAPrivateDataToJWK(privateKeyData, variant, fullPem, preferSeed)
+    local decoded = ber.decode(privateKeyData)
+    local priv = nil
+    if decoded.class == ber.Class.ContextSpecific and decoded.type == 0 then
+        priv = decoded.data
+    elseif decoded.class == ber.Class.Universal and decoded.type == ber.Types.OCTET_STRING then
+        priv = decoded.data
+    elseif decoded.class == ber.Class.Universal and decoded.type == ber.Types.SEQUENCE
+            and decoded.children and decoded.children[1] and decoded.children[1].type == ber.Types.OCTET_STRING then
+        if preferSeed == false and decoded.children[2] and decoded.children[2].type == ber.Types.OCTET_STRING then
+            priv = decoded.children[2].data
+        else
+            priv = decoded.children[1].data
+        end
+    end
+    if not priv or #priv == 0 then
+        error("CryptoLite.pemMLDSAPrivateDataToJWK: unrecognized ML-DSA private key structure in PKCS#8")
+    end
+
+    local privKey = pkey.new(fullPem)
+    local pubJwk = pemPublicToJWK(privKey:toPEM("public"))
+    if not pubJwk or pubJwk.alg ~= variant then
+        error("CryptoLite.pemMLDSAPrivateDataToJWK: could not derive ML-DSA public key from private key")
+    end
+
+    return {
+        kty = "AKP",
+        alg = variant,
+        pub = pubJwk.pub,
+        priv = CryptoLite.base64URLEncode(priv)
+    }
+end
+
+--[[
+    Convert PKCS#8 private key PEM to JWK (handles RSA, EC and ML-DSA)
     @param pem: PKCS#8 private key in PEM format
+    @param preferSeed: (optional, boolean) For ML-DSA private keys, whether to return seed (true/nil) or expanded (false)
     @return jwk: JWK object or nil and error message
 --]]
-local function pemPKCS8PrivateToJWK(pem)
+local function pemPKCS8PrivateToJWK(pem, preferSeed)
     -- Extract base64 content between headers
     local b64 = pem:match("%-%-%-%-%-BEGIN PRIVATE KEY%-%-%-%-%-\n(.-)%-%-%-%-%-END PRIVATE KEY%-%-%-%-%-")
     if not b64 then
@@ -3286,6 +3412,9 @@ local function pemPKCS8PrivateToJWK(pem)
     elseif algorithmOID == "\x2a\x86\x48\xce\x3d\x02\x01" then
         -- EC private key - the privateKeyData contains the ECPrivateKey structure
         return pemECPrivateDataToJWK(privateKeyData, curveOID, pem)
+    elseif MLDSA_OID_DER_TO_VARIANT[algorithmOID] then
+        -- ML-DSA private key - the privateKeyData contains the ML-DSA-PrivateKey structure
+        return pemMLDSAPrivateDataToJWK(privateKeyData, MLDSA_OID_DER_TO_VARIANT[algorithmOID], pem, preferSeed)
     else
         error("CryptoLite.pemPKCS8PrivateToJWK: unsupported algorithm OID in PKCS#8")
     end
@@ -3293,7 +3422,9 @@ end
 
 --[[
     Convert PEM to JWK format
-    @param pem: The PEM-encoded key (public or private, RSA or EC)
+    @param pem: The PEM-encoded key (public or private, RSA, EC or ML-DSA)
+    @param preferSeed: (optional, boolean) For ML-DSA private keys in PKCS#8 containing both seed and expanded key,
+                       whether to return the seed (true or nil) or expanded key (false). Default is true.
     @return jwk: The JSON web key object, or nil and error message
     
     Supports:
@@ -3301,8 +3432,10 @@ end
     - RSA private keys (BEGIN RSA PRIVATE KEY or BEGIN PRIVATE KEY)
     - EC public keys (BEGIN PUBLIC KEY with EC algorithm)
     - EC private keys (BEGIN EC PRIVATE KEY or BEGIN PRIVATE KEY)
+    - ML-DSA public keys (BEGIN PUBLIC KEY with ML-DSA algorithm)
+    - ML-DSA private keys (BEGIN PRIVATE KEY with ML-DSA algorithm)
 --]]
-function CryptoLite.PEMtoJWK(pem)
+function CryptoLite.PEMtoJWK(pem, preferSeed)
 
     if not pem then
         error("CryptoLite.PEMtoJWK: pem is required")
@@ -3317,8 +3450,8 @@ function CryptoLite.PEMtoJWK(pem)
     elseif pem:match("%-%-%-%-%-BEGIN EC PRIVATE KEY%-%-%-%-%-") then
         return pemECPrivateToJWK(pem)
     elseif pem:match("%-%-%-%-%-BEGIN PRIVATE KEY%-%-%-%-%-") then
-        -- PKCS#8 format - need to determine if RSA or EC
-        return pemPKCS8PrivateToJWK(pem)
+        -- PKCS#8 format - need to determine if RSA, EC or ML-DSA
+        return pemPKCS8PrivateToJWK(pem, preferSeed)
     elseif pem:match("%-%-%-%-%-BEGIN PUBLIC KEY%-%-%-%-%-") then
         return pemPublicToJWK(pem)
     else
@@ -3346,6 +3479,11 @@ function CryptoLite.generateJWKThumbprint(jwk)
 			table.insert(sortedRequiredKeyParameters, "kty")
 			table.insert(sortedRequiredKeyParameters, "x")
 			table.insert(sortedRequiredKeyParameters, "y")
+		elseif (kty == "AKP") then
+			-- Required members for AKP are alg, kty, pub
+			table.insert(sortedRequiredKeyParameters, "alg")
+			table.insert(sortedRequiredKeyParameters, "kty")
+			table.insert(sortedRequiredKeyParameters, "pub")
 		else
 			keyOk = false
 			logger.debugLog("CryptoLite.generateJWKThumbprint unsupported kty: " .. (kty or "nil"))

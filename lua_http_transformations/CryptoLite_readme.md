@@ -347,6 +347,26 @@ local publicKey, privateKey = CryptoLite.generateECDSAKeyPair("prime256v1")
 
 ---
 
+### ML-DSA Key Generation
+
+#### `CryptoLite.generateMLDSAKeyPair(variant)`
+Generate an ML-DSA (FIPS 204) Post-Quantum digital signature key pair.
+
+**Parameters:**
+- `variant` (string, optional): Algorithm variant (default: "ML-DSA-65")
+  - Supported variants: "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"
+
+**Returns:**
+- `publicKeyPEM` (string): The public key in PEM format (SubjectPublicKeyInfo)
+- `privateKeyPEM` (string): The private key in PEM format (PKCS#8)
+
+**Example:**
+```lua
+local publicKey, privateKey = CryptoLite.generateMLDSAKeyPair("ML-DSA-65")
+```
+
+---
+
 ### EC Key Properties
 
 #### `CryptoLite.determineECKeyProperties(pem)`
@@ -381,6 +401,7 @@ Check whether the given algorithm identifier is a supported signing algorithm.
 - `"HS256"`, `"HS384"`, `"HS512"` - HMAC with SHA-256/384/512
 - `"RS256"`, `"RS384"`, `"RS512"` - RSA with SHA-256/384/512
 - `"ES256"`, `"ES384"`, `"ES512"` - ECDSA with SHA-256/384/512
+- `"ML-DSA-44"`, `"ML-DSA-65"`, `"ML-DSA-87"` - ML-DSA (FIPS 204) pure digital signatures
 
 **Parameters:**
 - `algorithm` (string): The signing algorithm identifier string
@@ -764,6 +785,7 @@ Convert a JSON Web Key (JWK) to PEM format.
 - RSA private keys (kty="RSA", n, e, d, p, q, dp, dq, qi)
 - EC public keys (kty="EC", crv, x, y)
 - EC private keys (kty="EC", crv, x, y, d)
+- ML-DSA public/private keys (kty="AKP", alg="ML-DSA-44"|"ML-DSA-65"|"ML-DSA-87", pub, optional priv)
 - X.509 certificates (x5c array) - extracts public key from certificate
 
 **Parameters:**
@@ -797,6 +819,8 @@ Convert PEM to JWK format.
 - RSA private keys (BEGIN RSA PRIVATE KEY or BEGIN PRIVATE KEY)
 - EC public keys (BEGIN PUBLIC KEY with EC algorithm)
 - EC private keys (BEGIN EC PRIVATE KEY or BEGIN PRIVATE KEY)
+- ML-DSA public keys (BEGIN PUBLIC KEY with ML-DSA OID) -> `kty="AKP"`
+- ML-DSA private keys (BEGIN PRIVATE KEY with ML-DSA OID) -> `kty="AKP"`
 
 **Parameters:**
 - `pem` (string): The PEM-encoded key (public or private, RSA or EC)

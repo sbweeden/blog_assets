@@ -378,7 +378,7 @@ end
 --[[
     Decode a JWT without validation (useful for inspecting tokens)
     @param jwt: JWT string
-    @return result: Table with jwtHeader, jwtClaims or throws an error on failure with an error message
+    @return result: Table with jwtHeader, jwtClaims, jwtSignature or throws an error on failure with an error message
     @return error: Error message if decoding failed
 --]]
 function JWTUtils.decode(jwt)
@@ -436,7 +436,8 @@ function JWTUtils.decode(jwt)
     
     return {
         jwtHeader = header, 
-        jwtClaims = claims 
+        jwtClaims = claims,
+        jwtSignature = parts[3]
     }
 end
 
