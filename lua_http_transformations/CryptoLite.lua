@@ -504,10 +504,40 @@ Xw2FKrGekoCnvva0iUyh2sgmTiGMm2gCfJTpHAQYxGp+qCJzda+96mIc0w==
     return ok
 end
 
+local hasMLDSASupportBeenTested = false
+local mldsaSupportResult = false
+local mldsaProbeError = nil
+
+--[[
+    Probes whether the underlying luaossl/OpenSSL can create ML-DSA (FIPS 204) keys.
+    The result is cached after the first call.
+--]]
+local function hasMLDSASupport()
+    if hasMLDSASupportBeenTested then
+        return mldsaSupportResult, mldsaProbeError
+    end
+
+    local ok, keyOrErr = pcall(pkey.new, { type = "ML-DSA-44" })
+    if ok and keyOrErr ~= nil then
+        mldsaSupportResult = true
+        mldsaProbeError = nil
+    else
+        mldsaSupportResult = false
+        mldsaProbeError = tostring(keyOrErr)
+    end
+    hasMLDSASupportBeenTested = true
+
+    --logger.debugLog("CryptoLite.hasMLDSASupport : " .. tostring(mldsaSupportResult) .. " error: " .. tostring(mldsaProbeError))
+    return mldsaSupportResult, mldsaProbeError
+end
+
 function CryptoLite.checkFeatures()
     local result = {}
     result.hasAADSupport = hasAADSupport()
     result.hasECDeriveSupport = hasECDeriveSupport()
+    local mldsaOk, mldsaErr = hasMLDSASupport()
+    result.hasMLDSASupport = mldsaOk
+    result.mldsaProbeError = mldsaErr
     return result
 end
 
@@ -662,10 +692,67 @@ function CryptoLite.generateECDSAKeyPair(curve)
 end
 
 --[[
+    Generate ML-DSA (FIPS 204) key pair
+    @param variant: ML-DSA parameter set (default: "ML-DSA-65", options: "ML-DSA-44", "ML-DSA-65", "ML-DSA-87")
+    @return publicKeyPEM, privateKeyPEM: The generated key pair in PEM format
+    Raises an error if the variant is not supported or the underlying luaossl/OpenSSL lacks ML-DSA support.
+--]]
+local MLDSA_KEYGEN_VARIANTS = {
+    ["ML-DSA-44"] = true,
+    ["ML-DSA-65"] = true,
+    ["ML-DSA-87"] = true
+}
+
+function CryptoLite.generateMLDSAKeyPair(variant)
+    variant = variant or "ML-DSA-65"
+
+    if not MLDSA_KEYGEN_VARIANTS[variant] then
+        error("Unsupported ML-DSA variant: " .. tostring(variant))
+    end
+
+    local supported, probeError = hasMLDSASupport()
+    if not supported then
+        error("ML-DSA is not supported by the underlying OpenSSL/luaossl: " .. tostring(probeError))
+    end
+
+    local key = pkey.new({ type = variant })
+    local publicKeyPEM = key:toPEM("public")
+    local privateKeyPEM = key:toPEM("private")
+
+    return publicKeyPEM, privateKeyPEM
+end
+
+--[[
     ============================================================================
     DIGITAL SIGNATURE / VALIDATION FUNCTIONS (JWT-compatible: RS256, ES256, HS256)
     ============================================================================
 --]]
+
+--[[
+    ML-DSA (FIPS 204) algorithm identifiers.
+    OIDs are the NIST id-ml-dsa-* values (2.16.840.1.101.3.4.3.17 - .19).
+    DER values are the OID content bytes (excluding tag and length), in the same form as
+    the algorithm identifier data returned by the ASN.1 decoder when parsing SPKI/PKCS#8.
+--]]
+local MLDSA_OIDS = {
+    ["ML-DSA-44"] = "2.16.840.1.101.3.4.3.17",
+    ["ML-DSA-65"] = "2.16.840.1.101.3.4.3.18",
+    ["ML-DSA-87"] = "2.16.840.1.101.3.4.3.19"
+}
+
+local MLDSA_OID_DER = {
+    ["ML-DSA-44"] = "\x60\x86\x48\x01\x65\x03\x04\x03\x11",
+    ["ML-DSA-65"] = "\x60\x86\x48\x01\x65\x03\x04\x03\x12",
+    ["ML-DSA-87"] = "\x60\x86\x48\x01\x65\x03\x04\x03\x13"
+}
+
+-- Reverse lookups: dotted OID string -> variant, and DER OID content bytes -> variant
+local MLDSA_OID_TO_VARIANT = {}
+local MLDSA_OID_DER_TO_VARIANT = {}
+for variant, oid in pairs(MLDSA_OIDS) do
+    MLDSA_OID_TO_VARIANT[oid] = variant
+    MLDSA_OID_DER_TO_VARIANT[MLDSA_OID_DER[variant]] = variant
+end
 
 --[[
     Get algorithm configuration for supported signing algorithms
@@ -683,7 +770,10 @@ local function getSignatureAlgorithmConfig(algorithm)
         ["RS512"] = { type = "RSA", md = "sha512" },
         ["ES256"] = { type = "ES", md = "sha256", keyLenBits = 256 },
         ["ES384"] = { type = "ES", md = "sha384", keyLenBits = 384 },
-        ["ES512"] = { type = "ES", md = "sha512", keyLenBits = 528 }
+        ["ES512"] = { type = "ES", md = "sha512", keyLenBits = 528 },
+        ["ML-DSA-44"] = { type = "ML-DSA", algorithm = "ML-DSA-44", oid = MLDSA_OIDS["ML-DSA-44"] },
+        ["ML-DSA-65"] = { type = "ML-DSA", algorithm = "ML-DSA-65", oid = MLDSA_OIDS["ML-DSA-65"] },
+        ["ML-DSA-87"] = { type = "ML-DSA", algorithm = "ML-DSA-87", oid = MLDSA_OIDS["ML-DSA-87"] }
     }
     
     local config = configs[algorithm]
@@ -702,7 +792,7 @@ end
 --[[
     Checks whether the given algorithm identifier is a supported signing algorithm.
     Supported algorithms are: "none", "HS256", "HS384", "HS512", "RS256", "RS384", "RS512",
-    "ES256", "ES384", "ES512".
+    "ES256", "ES384", "ES512", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87".
     @param algorithm: The signing algorithm identifier string to check (e.g. "RS256", "ES256", "HS256")
     @return: true if the algorithm is supported, false otherwise
 --]]

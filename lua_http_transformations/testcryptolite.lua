@@ -446,7 +446,9 @@ end
 local featureSupport = cryptoLite.checkFeatures()
 local aadSupport = featureSupport.hasAADSupport
 local ecDeriveSupport = featureSupport.hasECDeriveSupport
-local supportText = "hasAADSupport(): " .. tostring(aadSupport) .. "\nhasECDervie(): " .. tostring(ecDeriveSupport)
+local mldsaSupport = featureSupport.hasMLDSASupport
+local mldsaErr = featureSupport.mldsaProbeError
+local supportText = "hasAADSupport(): " .. tostring(aadSupport) .. "\nhasECDervie(): " .. tostring(ecDeriveSupport) .. "\nhasMLDSASupport(): " .. tostring(mldsaSupport) .. (mldsaErr and ("\nmldsaProbeError: " .. mldsaErr) or "")
 -- it is not a failure on older version of luaossl
 --addTestResult("Feature support", supportText, aadSupport and ecDeriveSupport)
 addTestResult("Feature support", supportText, true)
@@ -501,6 +503,22 @@ addTestResult("RSA Keypair (2048 bits)", rsaPrivateKey .. "\n" .. rsaPublicKey, 
 -- EC key generation
 local ecPublicKey, ecPrivateKey = cryptoLite.generateECDSAKeyPair()
 addTestResult("ECDSA Keypair (prime256v1)", ecPrivateKey .. "\n" .. ecPublicKey, true)
+
+-- ML-DSA key generation (all variants)
+if mldsaSupport then
+    for _, variant in ipairs({ "ML-DSA-44", "ML-DSA-65", "ML-DSA-87" }) do
+        local success, mldsaPublicKey, mldsaPrivateKey = pcall(cryptoLite.generateMLDSAKeyPair, variant)
+        if success then
+            local valid = type(mldsaPublicKey) == "string" and mldsaPublicKey:find("BEGIN PUBLIC KEY", 1, true) ~= nil
+                and type(mldsaPrivateKey) == "string" and mldsaPrivateKey:find("BEGIN PRIVATE KEY", 1, true) ~= nil
+            addTestResult(variant .. " Keypair", mldsaPrivateKey .. "\n" .. mldsaPublicKey, valid)
+        else
+            addTestResult(variant .. " Keypair", tostring(mldsaPublicKey), false)
+        end
+    end
+else
+    addTestResult("ML-DSA Keypair", "ML-DSA not supported by this luaossl/OpenSSL build; skipped", true)
+end
 
 -- symmetric key encryption and decryption
 local symmetricKey = "mysecretkey"
