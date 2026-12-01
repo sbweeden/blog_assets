@@ -505,12 +505,17 @@ local ecPublicKey, ecPrivateKey = cryptoLite.generateECDSAKeyPair()
 addTestResult("ECDSA Keypair (prime256v1)", ecPrivateKey .. "\n" .. ecPublicKey, true)
 
 -- ML-DSA key generation (all variants)
+local mldsaKeyPairs = {}
 if mldsaSupport then
     for _, variant in ipairs({ "ML-DSA-44", "ML-DSA-65", "ML-DSA-87" }) do
         local success, mldsaPublicKey, mldsaPrivateKey = pcall(cryptoLite.generateMLDSAKeyPair, variant)
         if success then
             local valid = type(mldsaPublicKey) == "string" and mldsaPublicKey:find("BEGIN PUBLIC KEY", 1, true) ~= nil
                 and type(mldsaPrivateKey) == "string" and mldsaPrivateKey:find("BEGIN PRIVATE KEY", 1, true) ~= nil
+            mldsaKeyPairs[variant] = {
+                publicKey = mldsaPublicKey,
+                privateKey = mldsaPrivateKey
+            }
             addTestResult(variant .. " Keypair", mldsaPrivateKey .. "\n" .. mldsaPublicKey, valid)
         else
             addTestResult(variant .. " Keypair", tostring(mldsaPublicKey), false)
@@ -646,6 +651,20 @@ testJWTSignature("RS256", rsaPrivateKey, rsaPublicKey)
 
 -- JWT signature with ES256
 testJWTSignature("ES256", ecPrivateKey, ecPublicKey)
+
+-- JWT signature with ML-DSA (ML-DSA-44, ML-DSA-65, ML-DSA-87)
+if mldsaSupport then
+    for _, variant in ipairs({ "ML-DSA-44", "ML-DSA-65", "ML-DSA-87" }) do
+        local kp = mldsaKeyPairs[variant]
+        if kp and kp.privateKey and kp.publicKey then
+            testJWTSignature(variant, kp.privateKey, kp.publicKey)
+        else
+            addTestResult("JWT signature test with algorithm: " .. variant, "Keypair not available for " .. variant, false)
+        end
+    end
+else
+    addTestResult("JWT signature test with algorithm: ML-DSA", "ML-DSA not supported by this luaossl/OpenSSL build; skipped", true)
+end
 
 -- JWE creation and validation
 -- only perform this test case if AAD support is available

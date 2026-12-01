@@ -1025,10 +1025,71 @@ local function verifyES(data, signature, key, config)
 end
 
 --[[
+    Asymmetric signing using ML-DSA (FIPS 204, pure message mode)
+    @param data: data to sign
+    @param key: ML-DSA private key (PEM string or pkey object)
+    @param config: algorithm configuration info
+    @return signature: base64url encoded signature of data using key
+--]]
+local function signMLDSA(data, key, config)
+    local privKey
+    if type(key) == "string" then
+        privKey = pkey.new(key)
+    else
+        privKey = key
+    end
+
+    if not privKey then
+        error("CryptoLite.signMLDSA: invalid key")
+    end
+
+    local signature = privKey:sign(data)
+    return CryptoLite.base64URLEncode(signature)
+end
+
+--[[
+    Asymmetric signature verification using ML-DSA (FIPS 204, pure message mode)
+    @param data: data to verify
+    @param signature: base64url encoded signature to verify
+    @param key: ML-DSA public key (PEM string or pkey object)
+    @param config: algorithm configuration info
+    @return valid: Boolean indicating if signature was valid
+--]]
+local function verifyMLDSA(data, signature, key, config)
+    local sig = CryptoLite.base64URLDecode(signature)
+    if not sig then
+        return false
+    end
+
+    local pubKey
+    if type(key) == "string" then
+        pubKey = pkey.new(key)
+    else
+        pubKey = key
+    end
+
+    if not pubKey then
+        error("CryptoLite.verifyMLDSA: invalid key")
+    end
+
+    local success, valid = pcall(
+        function()
+            return pubKey:verify(sig, data)
+        end
+    )
+    if not success then
+        logger.debugLog("CryptoLite.verifyMLDSA: verify failed with error: " .. logger.dumpAsString(valid))
+        valid = false
+    end
+
+    return valid == true
+end
+
+--[[
     Digitally sign data with key using algorithm
     @param data: data to sign
     @param key: key to sign with
-    @param alg: name of signature algorithm. Valid values: "HS256", "RS256", "ES256"
+    @param alg: name of signature algorithm. Valid values: "HS256", "RS256", "ES256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"
     @return signature: base64url encoded signature of data using key
 --]]
 function CryptoLite.sign(data, key, alg)
@@ -1044,6 +1105,8 @@ function CryptoLite.sign(data, key, alg)
         return signRSA(data, key, config)
     elseif config.type == "ES" then
         return signES(data, key, config)
+    elseif config.type == "ML-DSA" then
+        return signMLDSA(data, key, config)
     elseif config.type == "none" then
         return ""
     else
@@ -1071,6 +1134,8 @@ function CryptoLite.verify(data, signature, key, alg)
         return verifyRSA(data, signature, key, config)
     elseif config.type == "ES" then
         return verifyES(data, signature, key, config)
+    elseif config.type == "ML-DSA" then
+        return verifyMLDSA(data, signature, key, config)
     elseif config.type == "none" then
         return (signature == nil or signature == "")
     else
