@@ -24,7 +24,7 @@ JWTUtils provides a complete JWT implementation with the following features:
 - **JWT Decoding**: Decode JWTs without validation for inspection
 - **JWE Support**: Encrypt and decrypt JWTs using JSON Web Encryption
 - **JWKS Support**: Automatic key selection from JSON Web Key Sets
-- **Multiple Algorithms**: Support for RS256, ES256, HS256, and unsigned (none)
+- **Multiple Algorithms**: Support for RS256, ES256, HS256, post-quantum ML-DSA-44/65/87, and unsigned (none)
 - **Clock Skew Tolerance**: Configurable tolerance for time-based validations
 - **Compression**: Optional DEFLATE compression for JWE payloads
 
@@ -41,9 +41,9 @@ Generate a signed JWT token.
 - `options` (table, required): Configuration table with the following fields:
   - `claims` (table, required): JWT payload claims
   - `algorithm` (string, required): Signature algorithm
-    - Supported: `"none"`, `"HS256"`, `"HS384"`, `"HS512"`, `"RS256"`, `"RS384"`, `"RS512"`, `"ES256"`, `"ES384"`, `"ES512"`
+    - Supported: `"none"`, `"HS256"`, `"HS384"`, `"HS512"`, `"RS256"`, `"RS384"`, `"RS512"`, `"ES256"`, `"ES384"`, `"ES512"`, `"ML-DSA-44"`, `"ML-DSA-65"`, `"ML-DSA-87"`
   - `key` (string, optional): Signing key
-    - Private key PEM for RSA/ECDSA algorithms
+    - Private key PEM for RSA/ECDSA/ML-DSA algorithms
     - Secret string for HMAC algorithms
     - Not required for `"none"` algorithm
   - `header` (table, optional): JWT header claims (default: `{alg = algorithm, typ = "JWT"}`)
@@ -124,6 +124,23 @@ local jwt = JWTUtils.generate({
 })
 ```
 
+**Example - ML-DSA Signature (post-quantum):**
+
+```lua
+local publicKeyPEM, privateKeyPEM = cryptoLite.generateMLDSAKeyPair("ML-DSA-65")
+
+local jwt = JWTUtils.generate({
+    claims = {
+        sub = "user999",
+        exp = os.time() + 3600
+    },
+    algorithm = "ML-DSA-65",
+    key = privateKeyPEM
+})
+```
+
+ML-DSA requires a luaossl/OpenSSL build with ML-DSA support (OpenSSL 3.5+). If it is not available, `generate` and `validate` raise an error stating this. Use `CryptoLite.checkFeatures().hasMLDSASupport` to test for support. Note that ML-DSA signatures are large (about 2.4 KB for ML-DSA-44 up to 4.6 KB for ML-DSA-87), so the resulting JWTs may exceed typical HTTP header size limits.
+
 ---
 
 ## JWT Validation
@@ -139,13 +156,14 @@ Validate a JWT token, verifying its signature and optionally checking expiration
   - `algorithm` (string, required): Expected signature algorithm
     - Must match the `alg` claim in the JWT header
   - `key` (string, optional): Verification key
-    - Public key PEM for RSA/ECDSA algorithms
+    - Public key PEM for RSA/ECDSA/ML-DSA algorithms
     - Secret string for HMAC algorithms
     - Not used for `"none"` algorithm
     - Not required if `jwks` is provided
   - `jwks` (table, optional): JSON Web Key Set for key lookup
     - Alternative to providing `key` directly
     - Automatically selects key based on `kid` in JWT header
+    - For ML-DSA algorithms only keys of `kty` `"AKP"` whose `alg` equals the expected algorithm are considered. For all other algorithms `"AKP"` keys are ignored
   - `validateExp` (boolean, optional): Whether to validate expiration claim (default: `true`)
     - Checks if current time is before `exp` claim
   - `clockSkew` (number, optional): Clock skew tolerance in seconds (default: `0`)
@@ -584,6 +602,11 @@ The following signature algorithms are supported for JWT generation and validati
 | `ES256` | ECDSA | ECDSA with SHA-256 (P-256 curve) |
 | `ES384` | ECDSA | ECDSA with SHA-384 (P-384 curve) |
 | `ES512` | ECDSA | ECDSA with SHA-512 (P-521 curve) |
+| `ML-DSA-44` | ML-DSA | Post-quantum signature, FIPS 204 parameter set 44 (JWK `kty` `AKP`)* |
+| `ML-DSA-65` | ML-DSA | Post-quantum signature, FIPS 204 parameter set 65 (JWK `kty` `AKP`)* |
+| `ML-DSA-87` | ML-DSA | Post-quantum signature, FIPS 204 parameter set 87 (JWK `kty` `AKP`)* |
+
+\* Requires a luaossl/OpenSSL build with ML-DSA support (OpenSSL 3.5+)
 
 ### Encryption Key Agreement Algorithms
 

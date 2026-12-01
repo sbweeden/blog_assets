@@ -6,6 +6,8 @@
     - JWT validation with signature verification
     - Support for unsigned JWTs (alg: "none")
     - Support for RS256, ES256, and HS256 algorithms
+    - Support for post-quantum ML-DSA-44, ML-DSA-65 and ML-DSA-87 signatures (FIPS 204, JOSE kty "AKP")
+      Requires a luaossl/OpenSSL build with ML-DSA support (OpenSSL 3.5+)
     - JWKS (JSON Web Key Set) support for key management
     - Automatic expiration (exp) validation
     - Flexible key selection from JWKS
@@ -48,6 +50,27 @@ local libDeflate = require "LibDeflate"
     ============================================================================
 --]]
 
+local MLDSA_ALGORITHMS = {
+    ["ML-DSA-44"] = true,
+    ["ML-DSA-65"] = true,
+    ["ML-DSA-87"] = true
+}
+
+--[[
+    Raise a clear error if an ML-DSA algorithm is requested but the underlying
+    luaossl/OpenSSL does not support it. No-op for any other algorithm.
+    @param caller: name of calling function, used in the error message
+    @param algorithm: signature algorithm identifier
+--]]
+local function assertMLDSASupportIfRequired(caller, algorithm)
+    if MLDSA_ALGORITHMS[algorithm] then
+        local features = cryptoLite.checkFeatures()
+        if not features.hasMLDSASupport then
+            error(caller .. ": algorithm " .. algorithm .. " is not supported by the underlying OpenSSL/luaossl: " .. tostring(features.mldsaProbeError))
+        end
+    end
+end
+
 --[[
     Find a key in JWKS by key ID (kid)
     @param jwks: JWKS data structure
@@ -72,9 +95,11 @@ end
     Get all potential verification keys from JWKS
     @param jwks: JWKS data structure
     @param kid: Optional key ID to filter by
+    @param algorithm: Optional JWT signature algorithm. For ML-DSA algorithms only AKP keys whose alg matches
+                      are returned. For other algorithms AKP keys are skipped.
     @return keys: Array of PEM-formatted keys
 --]]
-local function getVerificationKeysFromJWKS(jwks, kid)
+local function getVerificationKeysFromJWKS(jwks, kid, algorithm)
 
     local keys = {}
     
@@ -86,6 +111,17 @@ local function getVerificationKeysFromJWKS(jwks, kid)
         -- Filter by kid if provided
         if kid and jwk.kid ~= kid then
             goto continue
+        end
+
+        -- ML-DSA keys are JWK kty "AKP" and carry the algorithm in alg; make sure key type and algorithm line up
+        if algorithm then
+            if MLDSA_ALGORITHMS[algorithm] then
+                if jwk.kty ~= "AKP" or jwk.alg ~= algorithm then
+                    goto continue
+                end
+            elseif jwk.kty == "AKP" then
+                goto continue
+            end
         end
                 
         -- Convert JWK to PEM
@@ -124,8 +160,8 @@ end
     @param options: Table with the following fields:
         - header (table, optional): JWT header claims (default: {alg = algorithm, typ = "JWT"})
         - claims (table, required): JWT payload claims
-        - algorithm (string, required): e.g. "none", "RS256", "ES256", "HS256"
-        - key (string, optional): Private key PEM (for RS/ES algorithms) or secret (for HS algorithms)
+        - algorithm (string, required): e.g. "none", "RS256", "ES256", "HS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"
+        - key (string, optional): Private key PEM (for RS/ES/ML-DSA algorithms) or secret (for HS algorithms)
                                   Not required for algorithm "none"
     
     @return jwt: Complete JWT string or nil on error
@@ -166,6 +202,8 @@ function JWTUtils.generate(options)
     if algorithm ~= "none" and not options.key then
         error("JWTUtils.generate: key is required for algorithm: " .. algorithm)
     end
+
+    assertMLDSASupportIfRequired("JWTUtils.generate", algorithm)
     
     -- Build header
     local header = options.header or {}
@@ -214,8 +252,8 @@ end
     
     @param options: Table with the following fields:
         - jwt (string, required): The JWT string to validate
-        - algorithm (string, required): Expected algorithm ("none", "RS256", "ES256", "HS256")
-        - key (string, optional): Public key PEM (for RS256/ES256) or secret (for HS256)
+        - algorithm (string, required): Expected algorithm ("none", "RS256", "ES256", "HS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87")
+        - key (string, optional): Public key PEM (for RS/ES/ML-DSA algorithms) or secret (for HS algorithms)
                                   Not used for algorithm "none"
                                   Not required if jwks is provided
         - jwks (table, optional): JWKS data structure for key lookup
@@ -335,6 +373,8 @@ function JWTUtils.validate(options)
         }
     end
     
+    assertMLDSASupportIfRequired("JWTUtils.validate", algorithm)
+
     -- For signed JWTs, we need a key
     local verificationKeys = {}
     
@@ -344,7 +384,7 @@ function JWTUtils.validate(options)
     elseif options.jwks then
         -- Get keys from JWKS
         local kid = header.kid
-        verificationKeys = getVerificationKeysFromJWKS(options.jwks, kid)
+        verificationKeys = getVerificationKeysFromJWKS(options.jwks, kid, algorithm)
         
         if #verificationKeys == 0 then
             error("JWTUtils.validate: no matching keys found in JWKS")

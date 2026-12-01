@@ -145,7 +145,9 @@ end
 local featureSupport = cryptoLite.checkFeatures()
 local aadSupport = featureSupport.hasAADSupport
 local ecDeriveSupport = featureSupport.hasECDeriveSupport
-local supportText = "hasAADSupport(): " .. tostring(aadSupport) .. "\nhasECDervie(): " .. tostring(ecDeriveSupport)
+local mldsaSupport = featureSupport.hasMLDSASupport
+local mldsaErr = featureSupport.mldsaProbeError
+local supportText = "hasAADSupport(): " .. tostring(aadSupport) .. "\nhasECDervie(): " .. tostring(ecDeriveSupport) .. "\nhasMLDSASupport(): " .. tostring(mldsaSupport) .. (mldsaErr and ("\nmldsaProbeError: " .. mldsaErr) or "")
 -- it is not a failure on older version of luaossl
 --addTestResult("Feature support", supportText, aadSupport and ecDeriveSupport)
 addTestResult("Feature support", supportText, true)
@@ -236,6 +238,82 @@ if success then
     testJWTGenerateValidate(title, nil, jwtValidateOptions)
 else
     addTestResult(title, "Failed to decode JWT: " .. jwt_SecureSessionResponse, false)
+end
+
+--
+-- Validate a signed JWT that uses ML-DSA-44 where the signature validation key is known
+-- This sample was generated using JOSE in Node.js
+--
+title = "Validate signature of JWT using ML-DSA-44 that was generated with JOSE from Node.js"
+local jwt_Node_MLDSA44 = "eyJhbGciOiJNTC1EU0EtNDQifQ.eyJzdWIiOiJ1c2VyLTEyMyIsImlhdCI6MTc5NjA5NzY3OCwiaXNzIjoidXJuOmV4YW1wbGU6aXNzdWVyIiwiZXhwIjoxNzk2MTA0ODc4fQ.GZCEemM6ERiYyrLQOkXjIRVoSTd2anlmsOONHw4axRaxIjVCvUT6rZrwOQ3EUKdjSHM5v_oa0hHQ4R-fWLfTLqoneqDFnaiNhVy8niTU1iE8QShQJunv_TA4P7iouwXq_FqVSfJYF8Y6J56rrVEwpGyg48GmnCBsrjkyzFAQlIsJyXffP7sblkBDoy0y36KcAGDZAQOpk7M8l_fpWf9BBRCUVu3mtQiT8iAN92sIbTf5zZHXvaE3BirkbzRhky_7okuCbhN2iWYCn6B5cPB5wqsqH8PkuQ1Jkp1XhRTEei-fQOuj_Wk8zmW74JxcV8O1WFBg8UNwhtUZ6Zgkf4MwBkFyCUHekll7w7NrXZQyyTzoCy-drTSm-AMPLtFtflNNsX_6dN2NaFhNnpzU2_BWho0_zJIYRNl2_zZoZ9TgPfTV3Q_k-hq9IYwDPErNWEFxx1ov6IjX-lYp0xQoOBVWQ2PaGOVuX90csk775XKP8pcr9Izqw0s5TWFE-2K7BUVj3Ph8NCvfobEG4jy1tmy_7FcB-Svocbtm1qwkWIXQueZD9r5ffr3A-38yHDlifOiv0VpYczqQiZIB4Cbb53DJSMz1nlyhr4g0IuMcbjKACJXF2_DzUiI8WifiXox7VaGKz_twzTY4QkNw5WkbZlOYXeRXG-nuR6D6LSorGu7vDrYwAmE9OU5JBeHQFtMswT2dKWqTZu7c9zgektwrjKXN3XhjtU2gOQQhMNfWTQsWF2WFL6VNyt5bKNf3Nqhp_6HYkAEujpiQZQSQWbbSJHjFuekBF6nF0wso_i69fJtyXE6iF9G6OSHZHdw55anlKIAr2xiUwL8oNcxittwufWWQAddhLnQR4waG7aOMXyUK1BFjjt6pzSSyIgIUax_ZrFgOORQt_Wul8TYm9u1SYRmfl180GsS-V8BhKdnVyo47Frbw8McY5m6tZ02qZR27E17NZ75mD0dgICjlT17Z9kWYyHbNijgCRU-hQmAtGzH0ZKvJPLhtrFJhm1VErHhKH_xeagR3Id6ujfiAqGDAqHCh1Hg4Bk-piFM45rRAhOfH3eG4anDgc1aLIySWFDmhQe9YUdvav92AIFn0NGsh9uDXDSPn3t_g-_909NLhGipB-tPCopDPMsEnzj5qAoEsg1CM4eFbRxbsKhIQ3xZHxswwp71tT00IHo3Us3MGit8UwQ5QadAn5vpklCfAmR9E7xnLricPBbK07Ta6lLfv2FCmU66w4OjmhodklByItpLOj5hmx9Ih5rpFz4BC3JL764Y2gylI0y65pGd_0-oXpuZbJ_6UALknJK3EaM42-rAE-b7Otyn5AL3iMkVp_Rz7lT0Hem9E4tCODtbvLU_Fk8hoC4oE3isdJ_eJ48980sOfADQhigcTFvQ67gr2C1PCfpAwLeGxP_tXLJ79IOaHeRPwBJNFLtEEcrI8MNRMKq5Qv6m2hb4sKGm2oMaguzD8VQeClUIKktYALSZVjX8H86Olt3zz1hPLmhLrWnaf9N35AU_vFi2vUX0O2Wo1dZx4ZcGTMUHTKEAZVcY3OXRVbZHUWmn9hCiLsXnY0dCjHVnMMcbPaMXSVgttfCclJcugpP-09x9NcTq4DopAW-bFU_j4u_3XBr3JteuVaMSyrd7-aNbZoPs3jJiEUl86qL7bYcbrU5F5UHqjNOOYhhdyI6VYN6idycJgzZweJIszuAAJfEo2azQAt2JnTPt22LoLstcbZfIa-61sprExQMitT6ppFVB3ikIA3mVS47NWj9kR_3X9Cm6FlFTOfb7zTYD-M-fc-GigYoEeIt5FuPKrDRQnRuWbCs4O2FNYDp-ZHORUPOonRuxIab_RMsFqqNGSnXUmM7rhyd4EEUe5sNHY2N5d3pbqZGZ4EMy21R7QP246Azv7qPVUCeldrvLir3RvKAZPvravdCKYOttQj0Qnvxu_PBTJN3AtokXGxVyEmpflNNbIPKNOa9T47TnDpmHrplU8Q0tW0yHnXFqxvUGwuhrXbRaX1qIijiur-fYMO97-cz1EFga0g0_vIvcj7XP8-487185XbToqIs5H5sYTLDEprj7DEnbjOPjE5uNbmGlC-6bqTYymF2-ckfsv6IC7LUs8N1dmdw4GQ8JeGl0HMy3t3NRN0FV_N2gpOO680-x7Wn6aHs58oVxqGY1TEji_q-e0lgTIzIch-ssv4j7GnnsbwMLwIKkzBjV-jedUoV0ZIHdHT-1ddVtuvFtYZYUmF_NLRedN9KcZf_cq_ST0bte4UORhLc0l0QKYZvSli6Fc84JKPOg1Vha1JQGi21oHZfPN0bdllH1ji0yKeuRGobvYX7y4IFCbzqDchr9yHuAbsMNhpUbB2kVaRKsO4kUkWnXNromFq63nopD_RM28pQBN3pY3ljvvmIr4-4uXJKMxuVUWEH3uWy8yN8cDbC30pTLBNA_gCNo_PyoUxlGH_F_ldmvv-ni-XEB_LlYY2tfYBm83OqwOuz_3OLqEWqHZESQ-85vMyQhkkA5jaZqzNrwtaFkrE10fcJCa2Qa9tXfB5d9nUCM9KP2LeX5akdt6Lr0_5mKBC81ImSjDN3CE72QRlzNQMGSACWmTg1V_TgnMTul0Bqk9trdHsgT2pGuz5my83s-iAye4AeBe-ptd-qTst8T5eEw9EKRQOSDaokHZVPEXyNyz9kSSWe5QKSYRqZ1MBmacbNLkbAJIPi6KbLW7t08Ilc8UGZ6hgwOqyiayRcbbuL3L2nNu72UEIUEfMixSaMIIbB24VhxwLTKG56z81Fs3ilkFkotZupHu9RiMcN9L48EnOcCnCYyeSIPzlNf1D1ktjUIbmJPCJab5Y38Kzkm47Al_TwCOHhoYOryT-m-WNocJ2t5i36-WJdsa0iGkhxiBXLLGG29nPg8KXorZMC_KjEkiBq9cPB-xHxp1TLiwFhzDoblGHt93aISQ39UrPWa6vFTRwwVs584-ffvJnMXa7qFSSj9PSR6ntho-TfZJvLTF0avNHxqbkHYDWfsavWr5cSP9PM2VYQ4dPrgoxWCN3-YmPJ_O3YSeaRDJ9LNMFbE1ssLe4BJofFI9ARW2YRWk4dc4bMSwyVs_BLKNHn_AHvYmoT30d_QiYX8OsfgMHT5FSUtjbn-IkZO7ytvu-hYlKTw-YG13go7GzAoYJSk3P0xVZ2qjstXZ6-79_hofJio1pLbFzOLqAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEdLzo"
+local jwt_Node_MLDSA44_publickey_jwk = cjson.decode([[
+{
+  "kty": "AKP",
+  "alg": "ML-DSA-44",
+  "pub": "ZjvN5wEYcW173XT_Pn0T1Te8X9VHSj9yeu0hgbRQbKWWtCrVbujal7tW2NLF8yFeKx5D_A1WUHmXT2mW0dUXim20dOqggrYVJ9pRTrE1ldVAMW6S74c1l1dNFBA5lGRIb00b8aSgNh2ewwkY085cPQUit3QXtGvt1E4UpEcULA2pNbugkGhIuZ7W2o4NFNPLZ0O6ojKmpjoVoym8q-wWgaiMBtiSjPhslD6etdwdRmk9aMVzlJlgH0Zs8JOEg6UlIInENdvBEr84-STjw6Hwgpx7kvf5cDZ65PSFFuvU0PqHljOwiv8nXlA80s1x7jm9oD-tRSLGtW7NBWMkX8k5N1TWJtJBsHpbxJwe00162EMxFHvzyo6Gt6o3HIV9Znr9Zy43Vx5Sm-wlkYCf6YHOCG1-a3Awd1GvpArUaNwhAPrae0NNeo7Lf9HTmYK_5ZzqcSoLn776vJlVls6LzkCV0Cx-x602sIaeJlCGa6CwvdQ5EGrkcZj_VX1-H-3wuwfCpIP1oVx9hSx2NVHb4A6qe5n8-mik0iUA73-0lx8rxqvjgwI4_okdCk5nVJ75qyWNNRejzkRSumzcuKilNi-0FSWMc3nXcAwkDGSPY3EHFyScXRIqCIEAaUjz8ahKDvDgewCmfIMEwCXEtx_jlftTTIZOuLuveeJCI6oFRo6XcgAyUr18XjOA_6UJjoKrOYtvpeofrtfsWkTm7Y17Eii9PA8P02ZJ67lKXDEdQmwAV4tdFpjyPFBKLA0_lvEwccVWCr9mWZF2F0ZjbI04tBBM2zauC5Do_536Vj9Oo_0chCqTYgcqyO6Ha0rKo0PR907cQtXbQYnkCXuEiwKwvN41Olhvn-RIqBNq84UR-24Y8VXpBXcVA3P3ZGqRXd8qokEPtQ-v0HVehVptkRrh3HhH04ESz5rzOikkYZK-QRvhBv_5Tf20u3TIqJaA8npKekdMywRlf7l7QFrThYyLUU_HRJqyswc8VnDQApBemqdUnuSDt1PvorjvHjTp5z6WTWWfSzobif8hNTJWgPXGYbDPZ81w20Ly5ZSQ4xPTGS_ArkG4mJI6mSqMoST7tjMsSlctaJN4Igw3Xt0qy52d63Wz4ezGgU_3Mwq8qv5_MSNFItdl97TkWvOe0JJ2rhY66ZmTIhqjSKCcqAB0nWNlZ7_Iu6TKUgpTQ6yA6F4KCe3aq6-j2dGIfNSVRQx7Ii5AZGVbcd-aZobDZ1S2E8bXK770Vk1NT5eq1MM0hvYTOMw9MY53nPJ83h_Orw2DfSql0t1xCQ3tMoxRavxtumieD9RpuX1PwKS2Yg_PYjlhJqhpU4J6KAeKKsHk2-7Ep9RppIUAq761_Bj7zV19O5BSxVRZ5E3U790lkKrVJTE7i_8kyo5JSq0avvbVEbzlcTBSJ0ZIo8kRDs_lZ321_2MIGI3kfxjZio1VOV8Skyr6qM4cbS_I7dEXPlrEFNuFGcHAwgEvrNwx15oingWR7fuBszcmTCVAH-4etX-7fqfYul1NDmuDes_tTIeYjy-_tVqZ9ME72hxZPzKPExyMRxZ86D3rgjXZx_7d6Jgj2FQnPjl7cjA4gJPafpRBMe2a0B9Pl__gHntFmcDJb6bwgfPotw4hkt2Y0jTM_rU92YYdpT6BylxDa-A1odr1J4GMUbaDZxp0WwUfEPJskHpdzl0J06Hugw8TCSlYRFSswoPiWaCsBEGO3wZVm-1X8ZA-AYbC_sS8KYTlP5NonxvH9Dkx-Eyk1g"
+}
+]])
+local jwt_Node_MLDSA44_privatekey_jwk = cjson.decode([[
+{
+  "priv": "jvpK2NiTP9wolVOsexXrd6bhS0ZVQF3upTC1524juys",
+  "kty": "AKP",
+  "alg": "ML-DSA-44",
+  "pub": "ZjvN5wEYcW173XT_Pn0T1Te8X9VHSj9yeu0hgbRQbKWWtCrVbujal7tW2NLF8yFeKx5D_A1WUHmXT2mW0dUXim20dOqggrYVJ9pRTrE1ldVAMW6S74c1l1dNFBA5lGRIb00b8aSgNh2ewwkY085cPQUit3QXtGvt1E4UpEcULA2pNbugkGhIuZ7W2o4NFNPLZ0O6ojKmpjoVoym8q-wWgaiMBtiSjPhslD6etdwdRmk9aMVzlJlgH0Zs8JOEg6UlIInENdvBEr84-STjw6Hwgpx7kvf5cDZ65PSFFuvU0PqHljOwiv8nXlA80s1x7jm9oD-tRSLGtW7NBWMkX8k5N1TWJtJBsHpbxJwe00162EMxFHvzyo6Gt6o3HIV9Znr9Zy43Vx5Sm-wlkYCf6YHOCG1-a3Awd1GvpArUaNwhAPrae0NNeo7Lf9HTmYK_5ZzqcSoLn776vJlVls6LzkCV0Cx-x602sIaeJlCGa6CwvdQ5EGrkcZj_VX1-H-3wuwfCpIP1oVx9hSx2NVHb4A6qe5n8-mik0iUA73-0lx8rxqvjgwI4_okdCk5nVJ75qyWNNRejzkRSumzcuKilNi-0FSWMc3nXcAwkDGSPY3EHFyScXRIqCIEAaUjz8ahKDvDgewCmfIMEwCXEtx_jlftTTIZOuLuveeJCI6oFRo6XcgAyUr18XjOA_6UJjoKrOYtvpeofrtfsWkTm7Y17Eii9PA8P02ZJ67lKXDEdQmwAV4tdFpjyPFBKLA0_lvEwccVWCr9mWZF2F0ZjbI04tBBM2zauC5Do_536Vj9Oo_0chCqTYgcqyO6Ha0rKo0PR907cQtXbQYnkCXuEiwKwvN41Olhvn-RIqBNq84UR-24Y8VXpBXcVA3P3ZGqRXd8qokEPtQ-v0HVehVptkRrh3HhH04ESz5rzOikkYZK-QRvhBv_5Tf20u3TIqJaA8npKekdMywRlf7l7QFrThYyLUU_HRJqyswc8VnDQApBemqdUnuSDt1PvorjvHjTp5z6WTWWfSzobif8hNTJWgPXGYbDPZ81w20Ly5ZSQ4xPTGS_ArkG4mJI6mSqMoST7tjMsSlctaJN4Igw3Xt0qy52d63Wz4ezGgU_3Mwq8qv5_MSNFItdl97TkWvOe0JJ2rhY66ZmTIhqjSKCcqAB0nWNlZ7_Iu6TKUgpTQ6yA6F4KCe3aq6-j2dGIfNSVRQx7Ii5AZGVbcd-aZobDZ1S2E8bXK770Vk1NT5eq1MM0hvYTOMw9MY53nPJ83h_Orw2DfSql0t1xCQ3tMoxRavxtumieD9RpuX1PwKS2Yg_PYjlhJqhpU4J6KAeKKsHk2-7Ep9RppIUAq761_Bj7zV19O5BSxVRZ5E3U790lkKrVJTE7i_8kyo5JSq0avvbVEbzlcTBSJ0ZIo8kRDs_lZ321_2MIGI3kfxjZio1VOV8Skyr6qM4cbS_I7dEXPlrEFNuFGcHAwgEvrNwx15oingWR7fuBszcmTCVAH-4etX-7fqfYul1NDmuDes_tTIeYjy-_tVqZ9ME72hxZPzKPExyMRxZ86D3rgjXZx_7d6Jgj2FQnPjl7cjA4gJPafpRBMe2a0B9Pl__gHntFmcDJb6bwgfPotw4hkt2Y0jTM_rU92YYdpT6BylxDa-A1odr1J4GMUbaDZxp0WwUfEPJskHpdzl0J06Hugw8TCSlYRFSswoPiWaCsBEGO3wZVm-1X8ZA-AYbC_sS8KYTlP5NonxvH9Dkx-Eyk1g"
+}
+]])
+local success, decodeResults = pcall(jwtUtils.decode, jwt_Node_MLDSA44)
+if success then
+    jwtValidateOptions = {
+        jwt = jwt_Node_MLDSA44,
+        algorithm = decodeResults.jwtHeader.alg,
+        key = cryptoLite.jwkToPEM(jwt_Node_MLDSA44_publickey_jwk),
+        validateExp = false
+    }
+    testJWTGenerateValidate(title, nil, jwtValidateOptions)
+else
+    addTestResult(title, "Failed to decode JWT: " .. jwt_Node_MLDSA44, false)
+end
+
+--
+-- Generate/Validate JWTs signed with each ML-DSA variant, validating with both a PEM key and a JWKS
+--
+for _, variant in ipairs({ "ML-DSA-44", "ML-DSA-65", "ML-DSA-87" }) do
+    local mldsaTitle = "Generate/Validate JWT with " .. variant
+    logger.debugLog(mldsaTitle)
+    if mldsaSupport then
+        local kpSuccess, mldsaPublicKey, mldsaPrivateKey = pcall(cryptoLite.generateMLDSAKeyPair, variant)
+        if kpSuccess then
+            -- PEM key validation
+            testJWTGenerateValidate(mldsaTitle, {
+                header = {alg = variant, typ = "JWT"},
+                claims = jwtClaims,
+                algorithm = variant,
+                key = mldsaPrivateKey
+            }, {
+                algorithm = variant,
+                key = mldsaPublicKey,
+                validateExp = false
+            })
+
+            -- JWKS validation, selecting the key via kid
+            local jwk = cryptoLite.PEMtoJWK(mldsaPublicKey)
+            jwk.kid = "mldsa-test-kid"
+            testJWTGenerateValidate(mldsaTitle .. " (JWKS)", {
+                header = {alg = variant, typ = "JWT", kid = jwk.kid},
+                claims = jwtClaims,
+                algorithm = variant,
+                key = mldsaPrivateKey
+            }, {
+                algorithm = variant,
+                jwks = { keys = { jwk } },
+                validateExp = false
+            })
+        else
+            addTestResult(mldsaTitle, "Failed to generate ML-DSA keypair: " .. tostring(mldsaPublicKey), false)
+        end
+    else
+        addTestResult(mldsaTitle, "ML-DSA not supported by this luaossl/OpenSSL build; skipped", true)
+    end
 end
 
 -- Encrypted JWT with RSA
