@@ -261,26 +261,31 @@ local jwt_Node_MLDSA44_privatekey_jwk = cjson.decode([[
   "pub": "ZjvN5wEYcW173XT_Pn0T1Te8X9VHSj9yeu0hgbRQbKWWtCrVbujal7tW2NLF8yFeKx5D_A1WUHmXT2mW0dUXim20dOqggrYVJ9pRTrE1ldVAMW6S74c1l1dNFBA5lGRIb00b8aSgNh2ewwkY085cPQUit3QXtGvt1E4UpEcULA2pNbugkGhIuZ7W2o4NFNPLZ0O6ojKmpjoVoym8q-wWgaiMBtiSjPhslD6etdwdRmk9aMVzlJlgH0Zs8JOEg6UlIInENdvBEr84-STjw6Hwgpx7kvf5cDZ65PSFFuvU0PqHljOwiv8nXlA80s1x7jm9oD-tRSLGtW7NBWMkX8k5N1TWJtJBsHpbxJwe00162EMxFHvzyo6Gt6o3HIV9Znr9Zy43Vx5Sm-wlkYCf6YHOCG1-a3Awd1GvpArUaNwhAPrae0NNeo7Lf9HTmYK_5ZzqcSoLn776vJlVls6LzkCV0Cx-x602sIaeJlCGa6CwvdQ5EGrkcZj_VX1-H-3wuwfCpIP1oVx9hSx2NVHb4A6qe5n8-mik0iUA73-0lx8rxqvjgwI4_okdCk5nVJ75qyWNNRejzkRSumzcuKilNi-0FSWMc3nXcAwkDGSPY3EHFyScXRIqCIEAaUjz8ahKDvDgewCmfIMEwCXEtx_jlftTTIZOuLuveeJCI6oFRo6XcgAyUr18XjOA_6UJjoKrOYtvpeofrtfsWkTm7Y17Eii9PA8P02ZJ67lKXDEdQmwAV4tdFpjyPFBKLA0_lvEwccVWCr9mWZF2F0ZjbI04tBBM2zauC5Do_536Vj9Oo_0chCqTYgcqyO6Ha0rKo0PR907cQtXbQYnkCXuEiwKwvN41Olhvn-RIqBNq84UR-24Y8VXpBXcVA3P3ZGqRXd8qokEPtQ-v0HVehVptkRrh3HhH04ESz5rzOikkYZK-QRvhBv_5Tf20u3TIqJaA8npKekdMywRlf7l7QFrThYyLUU_HRJqyswc8VnDQApBemqdUnuSDt1PvorjvHjTp5z6WTWWfSzobif8hNTJWgPXGYbDPZ81w20Ly5ZSQ4xPTGS_ArkG4mJI6mSqMoST7tjMsSlctaJN4Igw3Xt0qy52d63Wz4ezGgU_3Mwq8qv5_MSNFItdl97TkWvOe0JJ2rhY66ZmTIhqjSKCcqAB0nWNlZ7_Iu6TKUgpTQ6yA6F4KCe3aq6-j2dGIfNSVRQx7Ii5AZGVbcd-aZobDZ1S2E8bXK770Vk1NT5eq1MM0hvYTOMw9MY53nPJ83h_Orw2DfSql0t1xCQ3tMoxRavxtumieD9RpuX1PwKS2Yg_PYjlhJqhpU4J6KAeKKsHk2-7Ep9RppIUAq761_Bj7zV19O5BSxVRZ5E3U790lkKrVJTE7i_8kyo5JSq0avvbVEbzlcTBSJ0ZIo8kRDs_lZ321_2MIGI3kfxjZio1VOV8Skyr6qM4cbS_I7dEXPlrEFNuFGcHAwgEvrNwx15oingWR7fuBszcmTCVAH-4etX-7fqfYul1NDmuDes_tTIeYjy-_tVqZ9ME72hxZPzKPExyMRxZ86D3rgjXZx_7d6Jgj2FQnPjl7cjA4gJPafpRBMe2a0B9Pl__gHntFmcDJb6bwgfPotw4hkt2Y0jTM_rU92YYdpT6BylxDa-A1odr1J4GMUbaDZxp0WwUfEPJskHpdzl0J06Hugw8TCSlYRFSswoPiWaCsBEGO3wZVm-1X8ZA-AYbC_sS8KYTlP5NonxvH9Dkx-Eyk1g"
 }
 ]])
-local success, decodeResults = pcall(jwtUtils.decode, jwt_Node_MLDSA44)
-if success then
-    jwtValidateOptions = {
-        jwt = jwt_Node_MLDSA44,
-        algorithm = decodeResults.jwtHeader.alg,
-        key = cryptoLite.jwkToPEM(jwt_Node_MLDSA44_publickey_jwk),
-        validateExp = false
-    }
-    testJWTGenerateValidate(title, nil, jwtValidateOptions)
+-- only perform this test case if ML-DSA support is available
+if mldsaSupport then
+    local success, decodeResults = pcall(jwtUtils.decode, jwt_Node_MLDSA44)
+    if success then
+        jwtValidateOptions = {
+            jwt = jwt_Node_MLDSA44,
+            algorithm = decodeResults.jwtHeader.alg,
+            key = cryptoLite.jwkToPEM(jwt_Node_MLDSA44_publickey_jwk),
+            validateExp = false
+        }
+        testJWTGenerateValidate(title, nil, jwtValidateOptions)
+    else
+        addTestResult(title, "Failed to decode JWT: " .. jwt_Node_MLDSA44, false)
+    end
 else
-    addTestResult(title, "Failed to decode JWT: " .. jwt_Node_MLDSA44, false)
+    addTestResult(title, "ML-DSA not supported by this luaossl/OpenSSL build; skipped", true)
 end
 
 --
 -- Generate/Validate JWTs signed with each ML-DSA variant, validating with both a PEM key and a JWKS
 --
-for _, variant in ipairs({ "ML-DSA-44", "ML-DSA-65", "ML-DSA-87" }) do
-    local mldsaTitle = "Generate/Validate JWT with " .. variant
-    logger.debugLog(mldsaTitle)
-    if mldsaSupport then
+if mldsaSupport then
+    for _, variant in ipairs({ "ML-DSA-44", "ML-DSA-65", "ML-DSA-87" }) do
+        local mldsaTitle = "Generate/Validate JWT with " .. variant
+        logger.debugLog(mldsaTitle)
         local kpSuccess, mldsaPublicKey, mldsaPrivateKey = pcall(cryptoLite.generateMLDSAKeyPair, variant)
         if kpSuccess then
             -- PEM key validation
@@ -311,9 +316,9 @@ for _, variant in ipairs({ "ML-DSA-44", "ML-DSA-65", "ML-DSA-87" }) do
         else
             addTestResult(mldsaTitle, "Failed to generate ML-DSA keypair: " .. tostring(mldsaPublicKey), false)
         end
-    else
-        addTestResult(mldsaTitle, "ML-DSA not supported by this luaossl/OpenSSL build; skipped", true)
     end
+else
+    addTestResult("Generate/Validate JWT with ML-DSA keys", "ML-DSA not supported by this luaossl/OpenSSL build; skipped", true)
 end
 
 -- Encrypted JWT with RSA

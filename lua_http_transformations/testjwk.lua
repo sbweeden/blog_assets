@@ -21,6 +21,11 @@ local cjson = require "cjson"
 
 logger.debugLog("testjwk")
 
+-- The ML-DSA test cases are only run if the underlying luaossl/OpenSSL supports ML-DSA.
+local featureSupport = cryptoLite.checkFeatures()
+local mldsaSupport = featureSupport.hasMLDSASupport
+local mldsaSkipText = "ML-DSA not supported by this luaossl/OpenSSL build; skipped"
+
 -- Initialize test results structure
 local testResults = {
     totalTests = 0,
@@ -393,7 +398,11 @@ local kg_mldsa44PrivateKeyJWK = cjson.decode([[
 }
 ]])
 
-addTestResult("ML-DSA-44 Keypair", mldsa44PrivateKey .. "\n" .. mldsa44PublicKey, true)
+if mldsaSupport then
+    addTestResult("ML-DSA-44 Keypair", mldsa44PrivateKey .. "\n" .. mldsa44PublicKey, true)
+else
+    addTestResult("ML-DSA-44 Keypair", mldsaSkipText, true)
+end
 
 -- ML-DSA-65 key pair
 local mldsa65PublicKey = [[
@@ -551,7 +560,11 @@ local kg_mldsa65PrivateKeyJWK = cjson.decode([[
 }
 ]])
 
-addTestResult("ML-DSA-65 Keypair", mldsa65PrivateKey .. "\n" .. mldsa65PublicKey, true)
+if mldsaSupport then
+    addTestResult("ML-DSA-65 Keypair", mldsa65PrivateKey .. "\n" .. mldsa65PublicKey, true)
+else
+    addTestResult("ML-DSA-65 Keypair", mldsaSkipText, true)
+end
 
 -- ML-DSA-87 key pair
 local mldsa87PublicKey = [[
@@ -740,7 +753,11 @@ local kg_mldsa87PrivateKeyJWK = cjson.decode([[
 }
 ]])
 
-addTestResult("ML-DSA-87 Keypair", mldsa87PrivateKey .. "\n" .. mldsa87PublicKey, true)
+if mldsaSupport then
+    addTestResult("ML-DSA-87 Keypair", mldsa87PrivateKey .. "\n" .. mldsa87PublicKey, true)
+else
+    addTestResult("ML-DSA-87 Keypair", mldsaSkipText, true)
+end
 
 -- RSA PEM keys to JWK
 local success, rsaPrivateKeyJWK = pcall(cryptoLite.PEMtoJWK, rsaPrivateKey)
@@ -808,101 +825,149 @@ end
 
 -- ML-DSA-44 PEM keys to JWK
 -- note that the final "true" parameter here is for preferSeed since the known good key has the seed format for the private key
-local success, mldsa44PrivateKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa44PrivateKey, true)
-if success then
-    addTestResult("JWK of ML-DSA-44 private key PEM", "Private:\n" .. cjson.encode(mldsa44PrivateKeyJWK), compareMLDSAPrivateKeys(mldsa44PrivateKeyJWK, kg_mldsa44PrivateKeyJWK))
+if mldsaSupport then
+    local success, mldsa44PrivateKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa44PrivateKey, true)
+    if success then
+        addTestResult("JWK of ML-DSA-44 private key PEM", "Private:\n" .. cjson.encode(mldsa44PrivateKeyJWK), compareMLDSAPrivateKeys(mldsa44PrivateKeyJWK, kg_mldsa44PrivateKeyJWK))
+    else
+        logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa44PrivateKeyJWK: " .. logger.dumpAsString(mldsa44PrivateKeyJWK))
+        addTestResult("JWK of ML-DSA-44 private key PEM", "Failed to convert ML-DSA-44 private key to JWK: " .. logger.dumpAsString(mldsa44PrivateKeyJWK), false)
+    end
 else
-    logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa44PrivateKeyJWK: " .. logger.dumpAsString(mldsa44PrivateKeyJWK))
-    addTestResult("JWK of ML-DSA-44 private key PEM", "Failed to convert ML-DSA-44 private key to JWK: " .. logger.dumpAsString(mldsa44PrivateKeyJWK), false)
+    addTestResult("JWK of ML-DSA-44 private key PEM", mldsaSkipText, true)
 end
-local success, mldsa44PublicKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa44PublicKey)
-if success then
-    addTestResult("JWK of ML-DSA-44 public key PEM", "Public:\n" .. cjson.encode(mldsa44PublicKeyJWK), compareMLDSAPublicKeys(mldsa44PublicKeyJWK, kg_mldsa44PublicKeyJWK))
+if mldsaSupport then
+    local success, mldsa44PublicKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa44PublicKey)
+    if success then
+        addTestResult("JWK of ML-DSA-44 public key PEM", "Public:\n" .. cjson.encode(mldsa44PublicKeyJWK), compareMLDSAPublicKeys(mldsa44PublicKeyJWK, kg_mldsa44PublicKeyJWK))
+    else
+        logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa44PublicKeyJWK: " .. logger.dumpAsString(mldsa44PublicKeyJWK))
+        addTestResult("JWK of ML-DSA-44 public key PEM", "Failed to convert ML-DSA-44 public key to JWK: " .. logger.dumpAsString(mldsa44PublicKeyJWK), false)
+    end
 else
-    logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa44PublicKeyJWK: " .. logger.dumpAsString(mldsa44PublicKeyJWK))
-    addTestResult("JWK of ML-DSA-44 public key PEM", "Failed to convert ML-DSA-44 public key to JWK: " .. logger.dumpAsString(mldsa44PublicKeyJWK), false)
+    addTestResult("JWK of ML-DSA-44 public key PEM", mldsaSkipText, true)
 end
 
 -- ML-DSA-44 JWK to PEM
-local success, c_mldsa44PrivateKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa44PrivateKeyJWK)
-if success then
-    addTestResult("PEM of Known Good JWK ML-DSA-44 Private Key", "Private:\n" .. c_mldsa44PrivateKeyPEM, compareMLDSAPrivateKeyPEMs(c_mldsa44PrivateKeyPEM, mldsa44PrivateKey))
+if mldsaSupport then
+    local success, c_mldsa44PrivateKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa44PrivateKeyJWK)
+    if success then
+        addTestResult("PEM of Known Good JWK ML-DSA-44 Private Key", "Private:\n" .. c_mldsa44PrivateKeyPEM, compareMLDSAPrivateKeyPEMs(c_mldsa44PrivateKeyPEM, mldsa44PrivateKey))
+    else
+        logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa44PrivateKeyJWK: " .. logger.dumpAsString(c_mldsa44PrivateKeyPEM))
+        addTestResult("PEM of Known Good JWK ML-DSA-44 Private Key", "Failed to convert JWK ML-DSA-44 private key to PEM: " .. logger.dumpAsString(c_mldsa44PrivateKeyPEM), false)
+    end
 else
-    logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa44PrivateKeyJWK: " .. logger.dumpAsString(c_mldsa44PrivateKeyPEM))
-    addTestResult("PEM of Known Good JWK ML-DSA-44 Private Key", "Failed to convert JWK ML-DSA-44 private key to PEM: " .. logger.dumpAsString(c_mldsa44PrivateKeyPEM), false)
+    addTestResult("PEM of Known Good JWK ML-DSA-44 Private Key", mldsaSkipText, true)
 end
-local success, c_mldsa44PublicKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa44PublicKeyJWK)
-if success then
-    addTestResult("PEM of Known Good JWK ML-DSA-44 Public Key", "Public:\n" .. c_mldsa44PublicKeyPEM, comparePEMKeys(c_mldsa44PublicKeyPEM, mldsa44PublicKey))
+if mldsaSupport then
+    local success, c_mldsa44PublicKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa44PublicKeyJWK)
+    if success then
+        addTestResult("PEM of Known Good JWK ML-DSA-44 Public Key", "Public:\n" .. c_mldsa44PublicKeyPEM, comparePEMKeys(c_mldsa44PublicKeyPEM, mldsa44PublicKey))
+    else
+        logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa44PublicKeyJWK: " .. logger.dumpAsString(c_mldsa44PublicKeyPEM))
+        addTestResult("PEM of Known Good JWK ML-DSA-44 Public Key", "Failed to convert JWK ML-DSA-44 public key to PEM: " .. logger.dumpAsString(c_mldsa44PublicKeyPEM), false)
+    end
 else
-    logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa44PublicKeyJWK: " .. logger.dumpAsString(c_mldsa44PublicKeyPEM))
-    addTestResult("PEM of Known Good JWK ML-DSA-44 Public Key", "Failed to convert JWK ML-DSA-44 public key to PEM: " .. logger.dumpAsString(c_mldsa44PublicKeyPEM), false)
+    addTestResult("PEM of Known Good JWK ML-DSA-44 Public Key", mldsaSkipText, true)
 end
 
 -- ML-DSA-65 PEM keys to JWK
 -- note that the final "true" parameter here is for preferSeed since the known good key has the seed format for the private key
-local success, mldsa65PrivateKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa65PrivateKey, true)
-if success then
-    addTestResult("JWK of ML-DSA-65 private key PEM", "Private:\n" .. cjson.encode(mldsa65PrivateKeyJWK), compareMLDSAPrivateKeys(mldsa65PrivateKeyJWK, kg_mldsa65PrivateKeyJWK))
+if mldsaSupport then
+    local success, mldsa65PrivateKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa65PrivateKey, true)
+    if success then
+        addTestResult("JWK of ML-DSA-65 private key PEM", "Private:\n" .. cjson.encode(mldsa65PrivateKeyJWK), compareMLDSAPrivateKeys(mldsa65PrivateKeyJWK, kg_mldsa65PrivateKeyJWK))
+    else
+        logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa65PrivateKeyJWK: " .. logger.dumpAsString(mldsa65PrivateKeyJWK))
+        addTestResult("JWK of ML-DSA-65 private key PEM", "Failed to convert ML-DSA-65 private key to JWK: " .. logger.dumpAsString(mldsa65PrivateKeyJWK), false)
+    end
 else
-    logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa65PrivateKeyJWK: " .. logger.dumpAsString(mldsa65PrivateKeyJWK))
-    addTestResult("JWK of ML-DSA-65 private key PEM", "Failed to convert ML-DSA-65 private key to JWK: " .. logger.dumpAsString(mldsa65PrivateKeyJWK), false)
+    addTestResult("JWK of ML-DSA-65 private key PEM", mldsaSkipText, true)
 end
-local success, mldsa65PublicKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa65PublicKey)
-if success then
-    addTestResult("JWK of ML-DSA-65 public key PEM", "Public:\n" .. cjson.encode(mldsa65PublicKeyJWK), compareMLDSAPublicKeys(mldsa65PublicKeyJWK, kg_mldsa65PublicKeyJWK))
+if mldsaSupport then
+    local success, mldsa65PublicKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa65PublicKey)
+    if success then
+        addTestResult("JWK of ML-DSA-65 public key PEM", "Public:\n" .. cjson.encode(mldsa65PublicKeyJWK), compareMLDSAPublicKeys(mldsa65PublicKeyJWK, kg_mldsa65PublicKeyJWK))
+    else
+        logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa65PublicKeyJWK: " .. logger.dumpAsString(mldsa65PublicKeyJWK))
+        addTestResult("JWK of ML-DSA-65 public key PEM", "Failed to convert ML-DSA-65 public key to JWK: " .. logger.dumpAsString(mldsa65PublicKeyJWK), false)
+    end
 else
-    logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa65PublicKeyJWK: " .. logger.dumpAsString(mldsa65PublicKeyJWK))
-    addTestResult("JWK of ML-DSA-65 public key PEM", "Failed to convert ML-DSA-65 public key to JWK: " .. logger.dumpAsString(mldsa65PublicKeyJWK), false)
+    addTestResult("JWK of ML-DSA-65 public key PEM", mldsaSkipText, true)
 end
 
 -- ML-DSA-65 JWK to PEM
-local success, c_mldsa65PrivateKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa65PrivateKeyJWK)
-if success then
-    addTestResult("PEM of Known Good JWK ML-DSA-65 Private Key", "Private:\n" .. c_mldsa65PrivateKeyPEM, compareMLDSAPrivateKeyPEMs(c_mldsa65PrivateKeyPEM, mldsa65PrivateKey))
+if mldsaSupport then
+    local success, c_mldsa65PrivateKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa65PrivateKeyJWK)
+    if success then
+        addTestResult("PEM of Known Good JWK ML-DSA-65 Private Key", "Private:\n" .. c_mldsa65PrivateKeyPEM, compareMLDSAPrivateKeyPEMs(c_mldsa65PrivateKeyPEM, mldsa65PrivateKey))
+    else
+        logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa65PrivateKeyJWK: " .. logger.dumpAsString(c_mldsa65PrivateKeyPEM))
+        addTestResult("PEM of Known Good JWK ML-DSA-65 Private Key", "Failed to convert JWK ML-DSA-65 private key to PEM: " .. logger.dumpAsString(c_mldsa65PrivateKeyPEM), false)
+    end
 else
-    logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa65PrivateKeyJWK: " .. logger.dumpAsString(c_mldsa65PrivateKeyPEM))
-    addTestResult("PEM of Known Good JWK ML-DSA-65 Private Key", "Failed to convert JWK ML-DSA-65 private key to PEM: " .. logger.dumpAsString(c_mldsa65PrivateKeyPEM), false)
+    addTestResult("PEM of Known Good JWK ML-DSA-65 Private Key", mldsaSkipText, true)
 end
-local success, c_mldsa65PublicKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa65PublicKeyJWK)
-if success then
-    addTestResult("PEM of Known Good JWK ML-DSA-65 Public Key", "Public:\n" .. c_mldsa65PublicKeyPEM, comparePEMKeys(c_mldsa65PublicKeyPEM, mldsa65PublicKey))
+if mldsaSupport then
+    local success, c_mldsa65PublicKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa65PublicKeyJWK)
+    if success then
+        addTestResult("PEM of Known Good JWK ML-DSA-65 Public Key", "Public:\n" .. c_mldsa65PublicKeyPEM, comparePEMKeys(c_mldsa65PublicKeyPEM, mldsa65PublicKey))
+    else
+        logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa65PublicKeyJWK: " .. logger.dumpAsString(c_mldsa65PublicKeyPEM))
+        addTestResult("PEM of Known Good JWK ML-DSA-65 Public Key", "Failed to convert JWK ML-DSA-65 public key to PEM: " .. logger.dumpAsString(c_mldsa65PublicKeyPEM), false)
+    end
 else
-    logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa65PublicKeyJWK: " .. logger.dumpAsString(c_mldsa65PublicKeyPEM))
-    addTestResult("PEM of Known Good JWK ML-DSA-65 Public Key", "Failed to convert JWK ML-DSA-65 public key to PEM: " .. logger.dumpAsString(c_mldsa65PublicKeyPEM), false)
+    addTestResult("PEM of Known Good JWK ML-DSA-65 Public Key", mldsaSkipText, true)
 end
 
 -- ML-DSA-87 PEM keys to JWK
 -- note that the final "true" parameter here is for preferSeed since the known good key has the seed format for the private key
-local success, mldsa87PrivateKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa87PrivateKey, true)
-if success then
-    addTestResult("JWK of ML-DSA-87 private key PEM", "Private:\n" .. cjson.encode(mldsa87PrivateKeyJWK), compareMLDSAPrivateKeys(mldsa87PrivateKeyJWK, kg_mldsa87PrivateKeyJWK))
+if mldsaSupport then
+    local success, mldsa87PrivateKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa87PrivateKey, true)
+    if success then
+        addTestResult("JWK of ML-DSA-87 private key PEM", "Private:\n" .. cjson.encode(mldsa87PrivateKeyJWK), compareMLDSAPrivateKeys(mldsa87PrivateKeyJWK, kg_mldsa87PrivateKeyJWK))
+    else
+        logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa87PrivateKeyJWK: " .. logger.dumpAsString(mldsa87PrivateKeyJWK))
+        addTestResult("JWK of ML-DSA-87 private key PEM", "Failed to convert ML-DSA-87 private key to JWK: " .. logger.dumpAsString(mldsa87PrivateKeyJWK), false)
+    end
 else
-    logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa87PrivateKeyJWK: " .. logger.dumpAsString(mldsa87PrivateKeyJWK))
-    addTestResult("JWK of ML-DSA-87 private key PEM", "Failed to convert ML-DSA-87 private key to JWK: " .. logger.dumpAsString(mldsa87PrivateKeyJWK), false)
+    addTestResult("JWK of ML-DSA-87 private key PEM", mldsaSkipText, true)
 end
-local success, mldsa87PublicKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa87PublicKey)
-if success then
-    addTestResult("JWK of ML-DSA-87 public key PEM", "Public:\n" .. cjson.encode(mldsa87PublicKeyJWK), compareMLDSAPublicKeys(mldsa87PublicKeyJWK, kg_mldsa87PublicKeyJWK))
+if mldsaSupport then
+    local success, mldsa87PublicKeyJWK = pcall(cryptoLite.PEMtoJWK, mldsa87PublicKey)
+    if success then
+        addTestResult("JWK of ML-DSA-87 public key PEM", "Public:\n" .. cjson.encode(mldsa87PublicKeyJWK), compareMLDSAPublicKeys(mldsa87PublicKeyJWK, kg_mldsa87PublicKeyJWK))
+    else
+        logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa87PublicKeyJWK: " .. logger.dumpAsString(mldsa87PublicKeyJWK))
+        addTestResult("JWK of ML-DSA-87 public key PEM", "Failed to convert ML-DSA-87 public key to JWK: " .. logger.dumpAsString(mldsa87PublicKeyJWK), false)
+    end
 else
-    logger.debugLog("cryptoLite.PEMtoJWK failed for mldsa87PublicKeyJWK: " .. logger.dumpAsString(mldsa87PublicKeyJWK))
-    addTestResult("JWK of ML-DSA-87 public key PEM", "Failed to convert ML-DSA-87 public key to JWK: " .. logger.dumpAsString(mldsa87PublicKeyJWK), false)
+    addTestResult("JWK of ML-DSA-87 public key PEM", mldsaSkipText, true)
 end
 
 -- ML-DSA-87 JWK to PEM
-local success, c_mldsa87PrivateKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa87PrivateKeyJWK)
-if success then
-    addTestResult("PEM of Known Good JWK ML-DSA-87 Private Key", "Private:\n" .. c_mldsa87PrivateKeyPEM, compareMLDSAPrivateKeyPEMs(c_mldsa87PrivateKeyPEM, mldsa87PrivateKey))
+if mldsaSupport then
+    local success, c_mldsa87PrivateKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa87PrivateKeyJWK)
+    if success then
+        addTestResult("PEM of Known Good JWK ML-DSA-87 Private Key", "Private:\n" .. c_mldsa87PrivateKeyPEM, compareMLDSAPrivateKeyPEMs(c_mldsa87PrivateKeyPEM, mldsa87PrivateKey))
+    else
+        logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa87PrivateKeyJWK: " .. logger.dumpAsString(c_mldsa87PrivateKeyPEM))
+        addTestResult("PEM of Known Good JWK ML-DSA-87 Private Key", "Failed to convert JWK ML-DSA-87 private key to PEM: " .. logger.dumpAsString(c_mldsa87PrivateKeyPEM), false)
+    end
 else
-    logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa87PrivateKeyJWK: " .. logger.dumpAsString(c_mldsa87PrivateKeyPEM))
-    addTestResult("PEM of Known Good JWK ML-DSA-87 Private Key", "Failed to convert JWK ML-DSA-87 private key to PEM: " .. logger.dumpAsString(c_mldsa87PrivateKeyPEM), false)
+    addTestResult("PEM of Known Good JWK ML-DSA-87 Private Key", mldsaSkipText, true)
 end
-local success, c_mldsa87PublicKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa87PublicKeyJWK)
-if success then
-    addTestResult("PEM of Known Good JWK ML-DSA-87 Public Key", "Public:\n" .. c_mldsa87PublicKeyPEM, comparePEMKeys(c_mldsa87PublicKeyPEM, mldsa87PublicKey))
+if mldsaSupport then
+    local success, c_mldsa87PublicKeyPEM = pcall(cryptoLite.jwkToPEM, kg_mldsa87PublicKeyJWK)
+    if success then
+        addTestResult("PEM of Known Good JWK ML-DSA-87 Public Key", "Public:\n" .. c_mldsa87PublicKeyPEM, comparePEMKeys(c_mldsa87PublicKeyPEM, mldsa87PublicKey))
+    else
+        logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa87PublicKeyJWK: " .. logger.dumpAsString(c_mldsa87PublicKeyPEM))
+        addTestResult("PEM of Known Good JWK ML-DSA-87 Public Key", "Failed to convert JWK ML-DSA-87 public key to PEM: " .. logger.dumpAsString(c_mldsa87PublicKeyPEM), false)
+    end
 else
-    logger.debugLog("cryptoLite.jwkToPEM failed for kg_mldsa87PublicKeyJWK: " .. logger.dumpAsString(c_mldsa87PublicKeyPEM))
-    addTestResult("PEM of Known Good JWK ML-DSA-87 Public Key", "Failed to convert JWK ML-DSA-87 public key to PEM: " .. logger.dumpAsString(c_mldsa87PublicKeyPEM), false)
+    addTestResult("PEM of Known Good JWK ML-DSA-87 Public Key", mldsaSkipText, true)
 end
 
 -- Check Accept header to determine response format
