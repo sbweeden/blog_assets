@@ -99,7 +99,7 @@ function populateCurrentPasskey() {
 function showRefreshSuccess() {
     document.getElementById("titlediv").textContent = "Success";
     document.getElementById("introtextdiv").textContent = "Your passkey has been successfully refreshed!";
-    document.getElementById("currentpasskeytitle").textContent = "Old passkey (disabled)";
+    document.getElementById("currentpasskeytitle").textContent = "Old passkey (deleted on server)";
 
     // show the new passkey details if the server provided them
     let newAttrs = pageJSON.newPasskeyAttributes;
@@ -114,7 +114,7 @@ function showRefreshSuccess() {
     }
 
     // replace the provider hint with a thank you message
-    document.getElementById("providerhintdiv").textContent = "Thank you for refreshing your passkey.";
+    document.getElementById("providerhintdiv").textContent = "Thank you for refreshing your passkey. Your old passkey has been deleted on the server. Please use your new passkey to login next time.";
     showDiv("providerhintdiv");
 
     // replace the buttons with a single continue button
