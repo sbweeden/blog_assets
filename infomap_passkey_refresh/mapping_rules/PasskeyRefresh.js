@@ -14,8 +14,22 @@ let RPID = "mybox33.asuscomm.com";
 // these are the credential algorithm ids we are willing to refresh to
 // only the subset of those that the server is able and configured to 
 // support will be sent back to the client during a passkey refresh
+
+// -8 really shouldn't be in this list, but including it so I can use
+// a yubikey for demonstration
 let upgradeCredentialAlgorithmsIds = [
-    /* -57, -56, */ -50, -49, -48, -36, -35
+    /* -57, -56, */ -50, -49, -48, -36, -35, -8
+];
+
+// algorithms in this list are considered sub-par and should be updraded if possible
+let toBeUpgradedAlgorithmIds = [
+    -7
+];
+
+// whitelist of AAGUIDs of authenticators that are known to support something upgradable
+let upgradeableAAGUIDs = [
+    "EE882879-721C-4913-9775-3DFCCE97072A", // YubiKey 5 Series
+    "BADA5566-A7AA-401F-BD96-45619A55120D" // 1Password
 ];
 
 // mapping of COSE algorithm identifiers to their text description
@@ -187,7 +201,22 @@ function getCredentialPublicKeyAttributes(reg) {
 
 function shouldRefresh(reg, pageJSON) {
     pageJSON.credentialPublicKeyAttributes = getCredentialPublicKeyAttributes(reg);
-    return true;
+
+    // if the credential algorithm of the current credential is in the "to-be-upgraded algorithms"
+    // and the AAGUID of the registration is in a list of AAGUIDs known to support an acceptable
+    // new algorithm, then we should upgrade
+    let result = false;
+    if (toBeUpgradedAlgorithmIds.indexOf(pageJSON.credentialPublicKeyAttributes.alg) >= 0) {
+        if (upgradeableAAGUIDs.indexOf(pageJSON.credentialPublicKeyAttributes.aaguid.toUpperCase()) >= 0) {
+            result = true;
+        } else {
+            debugLog("Current credential aaguid {"+pageJSON.credentialPublicKeyAttributes.aaguid+"} not in upgradeableAAGUIDs");    
+        }
+    } else {
+        debugLog("Current credential algorithm {"+pageJSON.credentialPublicKeyAttributes.alg+"} not in toBeUpgradedAlgorithmIds");
+    }
+
+    return result;
 }
 
 function processAttestationOptions(pageJSON) {
