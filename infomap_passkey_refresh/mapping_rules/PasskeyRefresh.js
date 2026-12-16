@@ -9,7 +9,7 @@ importMappingRule("CBOR");
  ****************************************************/
 
 // the RPID of the relying party
-let RPID = "mybox33.asuscomm.com";
+let RPID = "www.myidp.com";
 
 // these are the credential algorithm ids we are willing to refresh to
 // only the subset of those that the server is able and configured to 
@@ -28,7 +28,9 @@ let toBeUpgradedAlgorithmIds = [
 
 // whitelist of AAGUIDs of authenticators that are known to support something upgradable
 let upgradeableAAGUIDs = [
+    "DEADBEEF-0000-0000-0000-DEADBEEF0000", // FIDONT virtual authenticator
     "EE882879-721C-4913-9775-3DFCCE97072A", // YubiKey 5 Series
+    "531126D6-E717-415C-9320-3D9AA6981239", // Dashlane
     "BADA5566-A7AA-401F-BD96-45619A55120D" // 1Password
 ];
 
