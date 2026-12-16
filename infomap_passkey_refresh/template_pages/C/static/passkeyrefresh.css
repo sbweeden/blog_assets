@@ -1,0 +1,156 @@
+/* passkeyrefresh.css */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: #f2f4f8;
+  color: #161616;
+  font-family: "IBM Plex Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  padding: 2rem;
+  background: #ffffff;
+  border: 1px solid #e0e0e0;
+  border-top: 4px solid #0f62fe;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  text-align: center;
+}
+
+.title {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.welcome {
+  margin: 0 0 1.5rem;
+  color: #525252;
+}
+
+.username {
+  color: #161616;
+  font-weight: 600;
+}
+
+.info-box {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem;
+  background: #f4f4f4;
+  border: 1px solid #e0e0e0;
+  border-left: 4px solid #0f62fe;
+  border-radius: 4px;
+  text-align: left;
+}
+
+.info-box-title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.info-box-fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.info-box-fields dt {
+  color: #525252;
+}
+
+.info-box-fields dd {
+  margin: 0;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.provider-hint {
+  margin: 0 0 1.5rem;
+}
+
+.alg-tile {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  background: #f1c21b;
+  color: #161616;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.alg-tile-green {
+  background: #24a148;
+  color: #ffffff;
+}
+
+.error {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem;
+  background: #fff1f1;
+  border-left: 4px solid #da1e28;
+  color: #a2191f;
+  text-align: left;
+  word-break: break-word;
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0 0 1.5rem;
+}
+
+.btn {
+  padding: 0.75rem 1.25rem;
+  border: 0;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:focus-visible {
+  outline: 2px solid #161616;
+  outline-offset: 2px;
+}
+
+.btn-green {
+  background: #24a148;
+  color: #ffffff;
+}
+
+.btn-green:hover:not(:disabled) {
+  background: #198038;
+}
+
+.btn-yellow {
+  background: #f1c21b;
+  color: #161616;
+}
+
+.btn-yellow:hover:not(:disabled) {
+  background: #d2a106;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

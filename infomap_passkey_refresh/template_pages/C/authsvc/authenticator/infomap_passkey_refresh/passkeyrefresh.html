@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Passkey Refresh</title>
+  <link rel="stylesheet" type="text/css" href="/sps/static/passkeyrefresh.css">
+  <script type="text/javascript" src="/sps/static/cbor.js"></script>
+  <script type="text/javascript" src="/sps/static/fido_common.js"></script>
+  <script type="text/javascript" src="/sps/static/myencodingutil.js"></script>
+  <script type="text/javascript" src="/sps/static/passkeyrefresh.js" id="page_tags">
+      {
+        "pageJSON": "@ESCAPED_PAGE_JSON@",
+        "action": "@ACTION@"
+      }
+  </script>
+</head>
+<body>
+  <main class="card">
+    <h1 id="titlediv" class="title">Passkey Refresh</h1>
+    <p id="welcomediv" class="welcome">Welcome: <strong id="usernamediv" class="username"></strong></p>
+    <p id="introtextdiv">The passkey you have logged in with needs a refresh to migrate to a stronger security algorithm. Please press the button below to initiate this process.</p>
+    <section id="currentpasskeydiv" class="info-box" style="display:none;" aria-labelledby="currentpasskeytitle">
+      <h2 id="currentpasskeytitle" class="info-box-title">Current passkey</h2>
+      <dl class="info-box-fields">
+        <dt>Name</dt>
+        <dd id="namevaluediv"></dd>
+        <dt>Description</dt>
+        <dd id="descriptionvaluediv"></dd>
+        <dt>Algorithm</dt>
+        <dd><span id="algvaluediv" class="alg-tile"></span></dd>
+      </dl>
+    </section>
+    <section id="newpasskeydiv" class="info-box" style="display:none;" aria-labelledby="newpasskeytitle">
+      <h2 id="newpasskeytitle" class="info-box-title">New passkey</h2>
+      <dl class="info-box-fields">
+        <dt>Name</dt>
+        <dd id="newnamevaluediv"></dd>
+        <dt>Description</dt>
+        <dd id="newdescriptionvaluediv"></dd>
+        <dt>Algorithm</dt>
+        <dd><span id="newalgvaluediv" class="alg-tile alg-tile-green"></span></dd>
+      </dl>
+    </section>
+    <p id="providerhintdiv" class="provider-hint" style="display:none;">You should use your current passkey provider (<strong id="providerhintvaluediv"></strong>) when refreshing.</p>
+    <div id="refreshbuttonsdiv" class="buttons">
+      <input type="button" id="passkeyRefreshButton" class="btn btn-green" value="Refresh passkey" />
+      <input type="button" id="skipButton" class="btn btn-yellow" value="Skip for now" />
+    </div>
+    <div id="continuebuttondiv" class="buttons" style="display:none;">
+      <input type="button" id="continueButton" class="btn btn-green" value="Continue" />
+    </div>
+    <div id="errordiv" class="error" role="alert" style="display:none;"></div>
+    <form id="passkeyRefreshForm" method="POST" action="@ACTION@">
+      <input type="hidden" name="operation" value="verify" />
+    </form>
+  </main>
+</body>
+</html>
