@@ -21,8 +21,21 @@ If this attribute is not in the credential, the Infomap will do nothing and just
 ## Configuration
 
 1. First ensure that your existing passkey authentication process populates the `ff_fido2_id` attribute into the credential by way of the mediator update suggested above.
+
 2. Load all the template pages and mapping rules into IVIA. Template pages go into the relative paths on IVIA matching their structure in the [template_pages](./template_pages) directory of this folder.
-3. Mapping rules need to be loaded with specific mapping rule names as follows (since some include others by this name):
+
+3. Edit the [PasskeyRefresh.js](./mapping_rules/PasskeyRefresh.js) mapping rule and confirm settings near the top. Ideally you should:
+   - Define the `RPID` constant (if left set to `null` an attempt will be made to derive it from the hostname portion of the origin HTTP header)
+   - Confirm settings for these variables:
+
+     | Variable | Default value | Notes |
+     | :--- | :--- | :--- |
+     | `RPID` | `null` | As described above, should be the RPID of your FIDO relying party definition. If left as null, the hostname from the origin HTTP header will be used. |
+     | `upgradeCredentialAlgorithmsIds` | `[-50, -49, -48, -36, -35]` | The set of COSE algorithm identifiers you are prepared to upgrade **TO**. |
+     | `toBeUpgradedAlgorithmIds` | `[-7]` | The set of COSE algorithm identifiers you are trying to move away from. |
+     | `upgradeableAAGUIDs` | `[ "AAGUID1", "AAGUID2", ...]` | The list of authenticator AAGUIDs that you wish to apply the refresh logic to. You should populate this with AAGUIDs of authenticators that you know support at least something in the `upgradeCredentialAlgorithmsIds` list. |
+
+4. Mapping rules need to be loaded with specific mapping rule names as follows (since some include others by this name):
 
 | Filename | Mapping Rule Name | Notes |
 | :--- | :--- | :--- |
@@ -31,8 +44,9 @@ If this attribute is not in the credential, the Infomap will do nothing and just
 | `myencodingutil.js` | `MyEncodingUtils` | Variety of data encoding tools for base64, etc. |
 | `PasskeyRefresh.js` | `PasskeyRefresh` | The main Infomap-based authentication mechanism code |
 
-4. Create a new Infomap AAC Authentication Mechanism called `PasskeyRefresh`, and set the Mapping Rule property to point at the `PasskeyRefresh` mapping rule. There is no need to set an explicit page template as the Infomap code selects the page programmatically.
-5. Next, at some point either within an existing authentication policy that currently facilitates passkey authentication (after passkey login), or within a separate policy that is triggered via step-up authentication, include the `PasskeyRefresh` authentication mechanism.
+5. Create a new Infomap AAC Authentication Mechanism called `PasskeyRefresh`, and set the Mapping Rule property to point at the `PasskeyRefresh` mapping rule. There is no need to set an explicit page template as the Infomap code selects the page programmatically.
+
+6. Next, at some point either within an existing authentication policy that currently facilitates passkey authentication (after passkey login), or within a separate policy that is triggered via step-up authentication, include the `PasskeyRefresh` authentication mechanism.
 
 ## Try It Out
 

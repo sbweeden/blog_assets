@@ -8,8 +8,9 @@ importMappingRule("CBOR");
  * Configuration
  ****************************************************/
 
-// the RPID of the relying party
-let RPID = "www.myidp.com";
+// the RPID of the relying party - you can explicitly define this, or let it be derived from the origin header
+//let RPID = "www.myidp.com";
+let RPID = null;
 
 // these are the credential algorithm ids we are willing to refresh to
 // only the subset of those that the server is able and configured to 
@@ -18,7 +19,7 @@ let RPID = "www.myidp.com";
 // -8 really shouldn't be in this list, but including it so I can use
 // a yubikey for demonstration
 let upgradeCredentialAlgorithmsIds = [
-    /* -57, -56, */ -50, -49, -48, -36, -35, -8
+    /* -57, -56, */ -50, -49, -48, -36, -35
 ];
 
 // algorithms in this list are considered sub-par and should be updraded if possible
@@ -73,7 +74,7 @@ let coseAlgorithmNames = {
  * Globals
  ****************************************************/
 let frh = new FIDO2RegistrationHelper();
-let lfc = fido2ClientManager.getClient(RPID);
+let lfc = fido2ClientManager.getClient(getRPID());
 
 /****************************************************
  * Utility functions
@@ -81,6 +82,47 @@ let lfc = fido2ClientManager.getClient(RPID);
 
 function debugLog(str) {
     IDMappingExtUtils.traceString(str);
+}
+
+function dumpHeaders() {
+    let headers = {};
+
+    let headerNames = context.get(Scope.REQUEST,
+			"urn:ibm:security:asf:request", "headers");
+    if (headerNames != null) {
+        for (let i = headerNames.iterator(); i.hasNext(); ) {
+            let hName = i.next();
+            /*
+            let hVal = context.get(Scope.REQUEST,
+			    "urn:ibm:security:asf:request:header", hName);
+            */
+            let hVals = context.get(Scope.REQUEST,
+			    "urn:ibm:security:asf:request:headers", hName);
+            headers[''+hName] = javaArrayToJSArray(hVals);
+            //debugLog("hName: " + hName + " hVal: " + hVal + " hVals: " + hVals);
+        }
+    }
+    debugLog("headers: " + JSON.stringify(headers));
+}
+
+function getRPID() {
+    // if one is not explicitly defined, try to derive from the origin header sent from WebSEAL
+    if (RPID != null) {
+        return RPID;
+    }
+
+    let originVals = context.get(Scope.REQUEST, "urn:ibm:security:asf:request:headers", "origin");
+    if (originVals != null && originVals.length > 0) {
+        let origin = ''+originVals[0];
+        try {
+            RPID = new URL(String(origin).trim()).hostname;
+            return RPID;
+        } catch (e) {
+            return null; // not a valid absolute URL
+        }
+    }
+
+    return null;
 }
 
 function coseAlgToString(alg) {
@@ -331,12 +373,12 @@ function processAttestationResult(pageJSON) {
             let userId = context.get(Scope.SESSION, "urn:myns", "user.id");
             if (userId != null) {
                 let signalOptions = {
-                    "rpId": RPID,
+                    "rpId": getRPID(),
                     "userId": ''+userId,
                     "allAcceptedCredentialIds" : []
                 };
 
-                let listFIDORegistrations = frh.getRegistrationsByUid(RPID, userId);
+                let listFIDORegistrations = frh.getRegistrationsByUid(getRPID(), userId);
                 if (listFIDORegistrations != null) {
                     for (let i = listFIDORegistrations.iterator(); i.hasNext(); ) {
                         let reg = i.next();
