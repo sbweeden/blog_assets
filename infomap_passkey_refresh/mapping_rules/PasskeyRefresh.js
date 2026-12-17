@@ -273,6 +273,18 @@ function processAttestationOptions(pageJSON) {
             }
         }
         pageJSON.attestationOptions.pubKeyCredParams = requestedAlgs;
+
+        // this is a temporary control until IVIA supports mtc attestation format
+        pageJSON.attestationOptions.attestationFormats = [
+            /* mtc, */
+            "packed",
+            "tmp",
+            "android-key",
+            "android-safetynet",
+            /* fido-u2f, */
+            "apple",
+            "none"
+        ];
     } else {
         // the error will make its way back to the client to deal with
     }
