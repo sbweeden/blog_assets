@@ -8,6 +8,8 @@ let pageJSON = null;
 let formActionURL = null;
 let stateID = null;
 let credentialPublicKeyAttributes = null;
+// COSE algorithm ids requested in the most recent call to navigator.credentials.create
+let requestedAlgorithms = [];
 
 function getStateIdFromActionPath(pathAndQuery) {
     const url = new URL(pathAndQuery, window.location.origin);
@@ -108,8 +110,14 @@ function showRefreshSuccess() {
             newAttrs.nickname != null ? newAttrs.nickname : "Unknown";
         document.getElementById("newdescriptionvaluediv").textContent =
             newAttrs.description != null ? newAttrs.description : "Unknown";
-        document.getElementById("newalgvaluediv").textContent =
-            newAttrs.algName != null ? newAttrs.algName : "Unknown";
+        let newAlgDiv = document.getElementById("newalgvaluediv");
+        newAlgDiv.textContent = newAttrs.algName != null ? newAttrs.algName : "Unknown";
+        // only show green if the algorithm was one of those requested in the create call
+        if (requestedAlgorithms.indexOf(newAttrs.alg) >= 0) {
+            newAlgDiv.classList.add("alg-tile-green");
+        } else {
+            newAlgDiv.classList.remove("alg-tile-green");
+        }
         showDiv("newpasskeydiv");
     }
 
@@ -211,6 +219,8 @@ function doPasskeyRefresh() {
             }
         }
         
+        requestedAlgorithms = (attestationOptions.pubKeyCredParams || []).map((p) => p.alg);
+
         var credCreateOptions = { "publicKey": attestationOptions };
         console.log("Calling navigator.credentials.create with options: " + JSON.stringify(credCreateOptions));
 
