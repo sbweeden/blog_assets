@@ -156,25 +156,51 @@ function javaListToJSArray(javaList) {
     return jsArray;
 }
 
-function transportsToHints(transports) {
-    let hints = [];
-    if (transports != null) {
-        for (let i = 0; i < transports.length; i++) {
-            let hint = undefined;
-            let t = transports[i];
-            if (t === 'internal') {
-                hint = 'client-device';
-            } else if (t === 'hybrid' || t === 'cable') {
-                hint = 'hybrid';
-            } else if (['usb', 'nfc', 'ble', 'smart-card'].indexOf(t) >= 0) {
-                hint = 'security-key';
-            }
-            if (hint && hints.indexOf(hint < 0)) {
-                hints.push(hint);
+function updateAttestationOptionsAttachmentHints(attestationOptions, attachment, transports) {
+    let finalOptions = {
+        attachment: null,
+        hints: []
+    }
+
+    // attachment: the authenticatorAttachment of the sign-in assertion, if the browser reported one.
+    // transports: the old passkey's transports, stored at registration.
+    if (attachment === "platform") {
+        finalOptions.attachment = "platform";
+        finalOptions.hints = ["client-device"];
+    } else {
+        if (transports != null) {
+            for (let i = 0; i < transports.length; i++) {
+                let hint = null;
+                let t = transports[i];
+                if (t === "internal") {
+                    // Skip if the user signed in from another device or a security key.
+                    if (attachment !== "cross-platform") {
+                        hint = "client-device";
+                    }
+                } else if (t === "hybrid") {
+                    hint = "hybrid";
+                } else if (["usb", "nfc", "ble", "smart-card"].indexOf(t) >= 0) {
+                    hint = "security-key";
+                }
+
+                if (hint != null && finalOptions.hints.indexOf(hint) < 0) {
+                    finalOptions.hints.push(hint);
+                }
             }
         }
+        // Security keys are cross-platform authenticators.
+        if (attachment === "cross-platform" || finalOptions.hints.indexOf("security-key") >= 0) {
+                finalOptions.attachment = "cross-platform";
+        }
     }
-    return hints;
+
+    // update attestationOptions based on finalOptions
+    if (finalOptions.attachment != null) {
+        attestationOptions.authenticatorSelection.authenticatorAttachment = finalOptions.attachment;
+    }
+    if (finalOptions.hints.length > 0) {
+        attestationOptions.hints = finalOptions.hints;
+    }
 }
 
 function getInfomapUsername() {
@@ -281,21 +307,22 @@ function processAttestationOptions(pageJSON) {
 
 
     if (pageJSON.attestationOptions.status == "ok") {
-        // update hints in returned attestation options based on transports of current registration
+
+        // setup client hints and authenticator attachment based on the previous
+        // authentication ceremony if available and existing credentials transports 
+        let attachment = getFFFIDO2Attachment();
+        let jsTransports = [];
         let ff_fido2_id = getFFFIDO2ID();
         if (ff_fido2_id != null) {
             let reg = frh.getRegistrationByCredId(ff_fido2_id);
             if (reg != null) {
                 let transportList = reg.getTransports();
                 if (transportList != null && transportList.size() > 0) {
-                    let jsTransports = javaListToJSArray(transportList);
-                    let hints = transportsToHints(jsTransports);
-                    if (hints != null && hints.length > 0) {
-                        pageJSON.attestationOptions.hints = hints;
-                    }
+                    jsTransports = javaListToJSArray(transportList);
                 }
             }
         }
+        updateAttestationOptionsAttachmentHints(pageJSON.attestationOptions, attachment, jsTransports);
 
         // remove any current excludeCredentials since we do want passkey overwrite at the authenticator in this case
         delete pageJSON.attestationOptions.excludeCredentials;
@@ -315,6 +342,9 @@ function processAttestationOptions(pageJSON) {
             }
         }
         pageJSON.attestationOptions.pubKeyCredParams = requestedAlgs;
+
+        // let the client know which algorithms are considered sub-par so it can decide how to present the result
+        pageJSON.toBeUpgradedAlgorithmIds = toBeUpgradedAlgorithmIds;
 
         // this is a temporary control until IVIA supports mtc attestation format
         pageJSON.attestationOptions.attestationFormats = [

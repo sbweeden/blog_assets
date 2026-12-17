@@ -10,10 +10,13 @@ This directory and its assets demonstrate how to implement an Infomap-based AAC 
 
 The Infomap is designed to be invoked following initial authentication using a passkey, where that initial authentication has populated the user credential with an attribute called `ff_fido2_id` containing the `credentialId` of the FIDO credential used for first factor authentication. It might be configured as a mechanism in an existing authentication policy, or as a standalone step-up authentication policy, depending on your existing authentication configuration in IVIA.
 
-Populating the credential with the `ff_fido2_id` attribute is the responsibility of a previous authentication mechanism, and is best achieved by modification of the mediator mapping rule during passkey authentication. A snippet such as this added to the `mediate_assertion_result()` function will do it:
+Populating the credential with the `ff_fido2_id` attribute is the responsibility of a previous authentication mechanism, and is best achieved by modification of the mediator mapping rule during passkey authentication. Also including the authenticator attachment from that login allows targeted refresh options for a credential refresh. A snippet such as this added to the `mediate_assertion_result()` function will do it:
 
 ```javascript
 credentialData.put("ff_fido2_id", context.requestData.registration.credentialId);
+if (context.requestData.authenticatorAttachment != null) {
+	credentialData.put("ff_fido2_attachment", context.requestData.authenticatorAttachment);
+}
 ```
 
 If this attribute is not in the credential, the Infomap will do nothing and just return a success result. As suggested above, the Infomap also skips solicited passkey refresh if the AAGUID of the authenticator that the user logged in with is not in `upgradeableAAGUIDs`, or if the algorithm of the passkey is not in `toBeUpgradedAlgorithmIds`.

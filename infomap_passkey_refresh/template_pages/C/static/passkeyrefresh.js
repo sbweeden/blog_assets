@@ -10,6 +10,8 @@ let stateID = null;
 let credentialPublicKeyAttributes = null;
 // COSE algorithm ids requested in the most recent call to navigator.credentials.create
 let requestedAlgorithms = [];
+// COSE algorithm ids considered sub-par, provided by the server with the attestation options
+let toBeUpgradedAlgorithmIds = [];
 
 function getStateIdFromActionPath(pathAndQuery) {
     const url = new URL(pathAndQuery, window.location.origin);
@@ -113,7 +115,8 @@ function showRefreshSuccess() {
         let newAlgDiv = document.getElementById("newalgvaluediv");
         newAlgDiv.textContent = newAttrs.algName != null ? newAttrs.algName : "Unknown";
         // only show green if the algorithm was one of those requested in the create call
-        if (requestedAlgorithms.indexOf(newAttrs.alg) >= 0) {
+        // and is not one of the algorithms we consider to be in need of upgrade
+        if (requestedAlgorithms.indexOf(newAttrs.alg) >= 0 && toBeUpgradedAlgorithmIds.indexOf(newAttrs.alg) < 0) {
             newAlgDiv.classList.add("alg-tile-green");
         } else {
             newAlgDiv.classList.remove("alg-tile-green");
@@ -220,6 +223,7 @@ function doPasskeyRefresh() {
         }
         
         requestedAlgorithms = (attestationOptions.pubKeyCredParams || []).map((p) => p.alg);
+        toBeUpgradedAlgorithmIds = pageJSON.toBeUpgradedAlgorithmIds || [];
 
         var credCreateOptions = { "publicKey": attestationOptions };
         console.log("Calling navigator.credentials.create with options: " + JSON.stringify(credCreateOptions));
