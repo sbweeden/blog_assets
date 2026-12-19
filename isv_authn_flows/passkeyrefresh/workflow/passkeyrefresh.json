@@ -1,0 +1,220 @@
+{
+    "model": [
+        {
+            "id": "node-1-Start",
+            "name": "Start",
+            "next": {
+                "node": "node-6-Function",
+                "connectionWayPoints": [
+                    {
+                        "x": 263,
+                        "y": -388.125
+                    },
+                    {
+                        "x": 263,
+                        "y": -346.05529495671533
+                    }
+                ]
+            },
+            "position": {
+                "x": 200,
+                "y": -428.125
+            },
+            "taskType": "Start"
+        },
+        {
+            "id": "node-4-End",
+            "name": "End",
+            "position": {
+                "x": 200,
+                "y": 383
+            },
+            "taskType": "End"
+        },
+        {
+            "id": "node-5-ConditionPoint",
+            "name": "IsFIDOLogin",
+            "branches": [
+                {
+                    "next": {
+                        "node": "node-8-FetchUser",
+                        "connectionLabel": "Yes",
+                        "connectionWayPoints": [
+                            {
+                                "x": 263,
+                                "y": -191.59955118937168
+                            },
+                            {
+                                "x": 263,
+                                "y": -142.30969229217396
+                            }
+                        ]
+                    },
+                    "condition": {
+                        "type": "basic",
+                        "condition": [
+                            {
+                                "@context.isFIDOLogin@": [
+                                    {
+                                        "op": "eq",
+                                        "vl": "true"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "next": {
+                        "node": "node-4-End",
+                        "connectionLabel": "No",
+                        "connectionWayPoints": [
+                            {
+                                "x": 287,
+                                "y": -215.59955118937168
+                            },
+                            {
+                                "x": 346,
+                                "y": -215.59955118937168
+                            },
+                            {
+                                "x": 346,
+                                "y": 403
+                            },
+                            {
+                                "x": 326,
+                                "y": 403
+                            }
+                        ]
+                    }
+                }
+            ],
+            "position": {
+                "x": 239,
+                "y": -239.59955118937168
+            },
+            "taskType": "ConditionPoint"
+        },
+        {
+            "id": "node-6-Function",
+            "name": "discoverLoginProperties",
+            "next": {
+                "node": "node-5-ConditionPoint",
+                "connectionWayPoints": [
+                    {
+                        "x": 263,
+                        "y": -270.05529495671533
+                    },
+                    {
+                        "x": 263,
+                        "y": -250.05529495671533
+                    },
+                    {
+                        "x": 263,
+                        "y": -259.5995511893717
+                    },
+                    {
+                        "x": 263,
+                        "y": -239.59955118937168
+                    }
+                ]
+            },
+            "input": {
+                "inputData": "statements:\n    # Determine if the user logged in with FIDO\n    #- debug: '\"Current context info: \" + jsonToString({ \"ctx\": ctx, \"idsuser\": idsuser, \"user\": user})'\n    - return: >\n        {\n            \"isFIDOLogin\": (has(idsuser.ff_fido2_id) ? \"true\" : \"false\"),\n        }"
+            },
+            "output": [
+                "JSON"
+            ],
+            "position": {
+                "x": 169,
+                "y": -346.05529495671533
+            },
+            "taskType": "Function"
+        },
+        {
+            "id": "node-7-Page",
+            "name": "RefreshPage",
+            "next": {
+                "node": "node-4-End",
+                "connectionWayPoints": [
+                    {
+                        "x": 263,
+                        "y": 201.69030770782604
+                    },
+                    {
+                        "x": 263,
+                        "y": 383
+                    }
+                ]
+            },
+            "input": {
+                "themeId": "c6b64981-47da-4b4e-a44e-8b5fd64dc30d",
+                "templateName": "custom_page1",
+                "actionRequired": false
+            },
+            "position": {
+                "x": 169,
+                "y": 125.69030770782604
+            },
+            "taskType": "Page"
+        },
+        {
+            "id": "node-8-FetchUser",
+            "name": "Fetch User",
+            "next": {
+                "node": "node-9-Function",
+                "connectionWayPoints": [
+                    {
+                        "x": 263,
+                        "y": -66.30969229217396
+                    },
+                    {
+                        "x": 263,
+                        "y": -6.309692292173963
+                    }
+                ]
+            },
+            "input": {
+                "userid": "@idsuser.AZN_CRED_PRINCIPAL_NAME@"
+            },
+            "output": [
+                "user"
+            ],
+            "position": {
+                "x": 169,
+                "y": -142.30969229217396
+            },
+            "taskType": "FetchUser"
+        },
+        {
+            "id": "node-9-Function",
+            "name": "Lookup FIDO Registration",
+            "next": {
+                "node": "node-7-Page",
+                "connectionWayPoints": [
+                    {
+                        "x": 263,
+                        "y": 69.69030770782604
+                    },
+                    {
+                        "x": 263,
+                        "y": 125.69030770782604
+                    }
+                ]
+            },
+            "input": {
+                "inputData": "statements:\n    # Determine if the user logged in with FIDO\n    - debug: '\"Current context info: \" + jsonToString({ \"ctx\": ctx, \"idsuser\": idsuser, \"user\": user})'\n    - context: >\n        fidoRegistration := user.getFIDO2RegistrationByID(idsuser.ff_fido2_id)\n    - debug: '\"fidoRegistration: \" + jsonToString(context.fidoRegistration)'\n    - return: >\n        {\n            \"username\": idsuser.preferred_username,\n            \"fidoRegistration\": context.fidoRegistration\n        }"
+            },
+            "output": [
+                "JSON"
+            ],
+            "position": {
+                "x": 169,
+                "y": -6.309692292173963
+            },
+            "taskType": "Function"
+        }
+    ],
+    "reference": "passkeyrefresh",
+    "propertiesSchemaVersion": 5.3
+}
