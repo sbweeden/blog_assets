@@ -815,7 +815,13 @@
             const txt = document.createElement('textarea');
             txt.innerHTML = fidoRegistrationStr;
             // Parse the unescaped string into a JavaScript object
-            fidoRegistration = JSON.parse(txt.value);
+            try {
+                fidoRegistration = JSON.parse(txt.value);
+            } catch (e) {
+                console.error(e);
+                doSkipRefresh();
+                return;
+            }
 
             // also pick up the rpUuid from this
             rpUuid = fidoRegistration.references.rpUuid;
@@ -833,6 +839,10 @@
                 f["operation"].value = "done";
                 document.getElementById("checkingdiv").textContent = "Your passkey is perfect";
                 f.submit();
+            } else if (upgradeableAAGUIDs.indexOf(fidoRegistration.attributes.aaGuid.toUpperCase()) < 0) {
+                // not an upgradable authenticator, skip
+                console.log("Fido registration AAGUID no in upgrade list: " + fidoRegistration.attributes.aaGuid);
+                doSkipRefresh();
             } else {
                 populateUsername();
                 populateCurrentPasskey();
