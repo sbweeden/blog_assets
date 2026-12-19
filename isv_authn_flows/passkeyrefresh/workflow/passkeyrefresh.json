@@ -66,24 +66,23 @@
                 },
                 {
                     "next": {
-                        "node": "node-4-End",
-                        "connectionLabel": "No",
+                        "node": "node-10-Redirect",
                         "connectionWayPoints": [
                             {
                                 "x": 287,
                                 "y": -215.59955118937168
                             },
                             {
-                                "x": 346,
+                                "x": 377,
                                 "y": -215.59955118937168
                             },
                             {
-                                "x": 346,
-                                "y": 403
+                                "x": 377,
+                                "y": 279.2799272004829
                             },
                             {
-                                "x": 326,
-                                "y": 403
+                                "x": 357,
+                                "y": 279.2799272004829
                             }
                         ]
                     }
@@ -135,7 +134,7 @@
             "id": "node-7-Page",
             "name": "RefreshPage",
             "next": {
-                "node": "node-4-End",
+                "node": "node-10-Redirect",
                 "connectionWayPoints": [
                     {
                         "x": 263,
@@ -143,14 +142,22 @@
                     },
                     {
                         "x": 263,
-                        "y": 383
+                        "y": 221.69030770782604
+                    },
+                    {
+                        "x": 263,
+                        "y": 221.2799272004829
+                    },
+                    {
+                        "x": 263,
+                        "y": 241.2799272004829
                     }
                 ]
             },
             "input": {
                 "themeId": "c6b64981-47da-4b4e-a44e-8b5fd64dc30d",
                 "templateName": "custom_page1",
-                "actionRequired": false
+                "actionRequired": true
             },
             "position": {
                 "x": 169,
@@ -213,6 +220,32 @@
                 "y": -6.309692292173963
             },
             "taskType": "Function"
+        },
+        {
+            "id": "node-10-Redirect",
+            "name": "RedirectToHome",
+            "next": {
+                "node": "node-4-End",
+                "connectionWayPoints": [
+                    {
+                        "x": 263,
+                        "y": 317.2799272004829
+                    },
+                    {
+                        "x": 263,
+                        "y": 383
+                    }
+                ]
+            },
+            "input": {
+                "redirectUrl": "https://sweeden.dev.verify.ibmcloudsecurity.com/usc/settings/security",
+                "actionRequired": false
+            },
+            "position": {
+                "x": 169,
+                "y": 241.2799272004829
+            },
+            "taskType": "Redirect"
         }
     ],
     "reference": "passkeyrefresh",

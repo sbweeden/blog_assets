@@ -800,14 +800,14 @@
             let f = document.getElementById("passkeyRefreshForm");
             f["operation"].value = "done";
             document.getElementById("checkingdiv").textContent = "Skipping passkey refresh";
-            //f.submit();
+            f.submit();
         }
 
         function doContinue() {
             let f = document.getElementById("passkeyRefreshForm");
             f["operation"].value = "done";
             document.getElementById("checkingdiv").textContent = "Passkey refresh complete";
-            //f.submit();
+            f.submit();
         }
 
         function pageWork() {
@@ -832,7 +832,7 @@
                 let f = document.getElementById("passkeyRefreshForm");
                 f["operation"].value = "done";
                 document.getElementById("checkingdiv").textContent = "Your passkey is perfect";
-                //f.submit();
+                f.submit();
             } else {
                 populateUsername();
                 populateCurrentPasskey();
