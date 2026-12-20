@@ -26,12 +26,13 @@
 # ---------------------------------------------------------------------------
 # Configuration - fill these in
 # ---------------------------------------------------------------------------
-CLIENT_ID=""        # Administrator API client id
-CLIENT_SECRET=""    # Administrator API client secret
-TENANT_HOST=""      # e.g. mytenant.verify.ibm.com (hostname only, no https://). Also used as the RPID.
+CLIENT_ID="882920cc-d5a6-4789-a9f1-d6ecb834ee0c"        # Administrator API client id
+CLIENT_SECRET="19N4i9T2HR"    # Administrator API client secret
+TENANT_HOST="myidp.ice.ibmcloud.com"      # e.g. mytenant.verify.ibm.com (hostname only, no https://). Also used as the RPID.
 
 # Desired ordered list of COSE algorithm identifiers
 DESIRED_ALGS=(-36 -35 -257 -8 -7)
+#DESIRED_ALGS=(-257 -7)
 
 # ---------------------------------------------------------------------------
 
