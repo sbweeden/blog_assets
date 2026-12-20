@@ -2,7 +2,7 @@ The passkeyhelpers_unminified.js contains a set of helper JS functions that are 
 
 Upload (or refresh) the passkeyhelpers.js with this utility:
 
-../../../isv_api_demos/general/javascript_helper.sh -t passkeyrefresh passkeyhelpers.js
+../../../isv_api_demos/general/javascript_helper.sh passkeyhelpers.js
 
 If updating passkeyhelpers_unminified.js, re-minify it as follows:
 

@@ -12,8 +12,6 @@
 # Options:
 #   -o, --operation <op>         Operation to perform: upload, replace, or delete
 #                                (default: upload)
-#   -t, --theme <theme_id>       Theme ID to associate with or target
-#                                (default: default)
 #   -h, --help                   Show this help message and exit
 #
 # Flow:
@@ -60,7 +58,6 @@
 API_CLIENT_ID=""          # Administrator API client id
 API_CLIENT_SECRET=""      # Administrator API client secret
 ISV_TENANT=""             # e.g. mytenant.verify.ibm.com (hostname only, no https://)
-THEME_ID="default"        # Default theme ID (can be overridden with -t / --theme)
 
 # ---------------------------------------------------------------------------
 
@@ -116,14 +113,12 @@ Arguments:
 Options:
   -o, --operation <operation>    Operation to perform: upload, replace, or delete
                                  (default: upload)
-  -t, --theme <theme_id>         Theme ID (default: ${THEME_ID})
   -h, --help                     Show this help message and exit
 
 Examples:
   $(basename "$0") passkeyhelpers.js
   $(basename "$0") -o replace passkeyhelpers.js
   $(basename "$0") -o delete passkeyhelpers.js
-  $(basename "$0") -t my-custom-theme -o upload passkeyhelpers.js
 EOF
 }
 
@@ -131,7 +126,6 @@ EOF
 # Parse command-line arguments
 # ---------------------------------------------------------------------------
 OPERATION="upload"
-THEME="${THEME_ID}"
 TARGET_FILE=""
 
 while [[ $# -gt 0 ]]; do
@@ -139,11 +133,6 @@ while [[ $# -gt 0 ]]; do
     -o|--operation|--op)
       [[ $# -ge 2 ]] || die "Option $1 requires an argument (upload, replace, or delete)"
       OPERATION="$2"
-      shift 2
-      ;;
-    -t|--theme)
-      [[ $# -ge 2 ]] || die "Option $1 requires a theme ID argument"
-      THEME="$2"
       shift 2
       ;;
     -h|--help)
@@ -272,7 +261,6 @@ AUTH_HEADER_FILE=$(mktemp)
 
 echo "Operation: ${OPERATION}"
 echo "Target file: ${FILE_NAME}"
-echo "Theme ID: ${THEME}"
 echo
 
 # ---------------------------------------------------------------------------
@@ -351,7 +339,6 @@ case "$OPERATION" in
       echo "Registration details:"
       echo "  Asset name:   ${FILE_NAME}"
       echo "  Asset type:   ${ASSET_TYPE}"
-      echo "  Theme ID:     ${THEME}"
       echo "  Revision:     ${NEW_REVISION}"
       echo "  Max size:     ${MAX_SIZE} bytes"
     fi
