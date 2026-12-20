@@ -324,7 +324,22 @@ function processAttestationOptions(pageJSON) {
         }
         updateAttestationOptionsAttachmentHints(pageJSON.attestationOptions, attachment, jsTransports);
 
-        // remove any current excludeCredentials since we do want passkey overwrite at the authenticator in this case
+        // remove only the "current" passkey credential ID from excludeCredentials since we do 
+        // want passkey overwrite at the authenticator in this case, but only on that authenticator
+        if (pageJSON.attestationOptions["excludeCredentials"] != null && pageJSON.attestationOptions["excludeCredentials"].length > 0) {
+            let newExcludeCredentials = [];
+            for (let i = 0; i < pageJSON.attestationOptions["excludeCredentials"].length; i++) {
+                // don't include the current credential in the excludeCredentials list
+                if (pageJSON.attestationOptions.excludeCredentials[i].id != ff_fido2_id) {
+                    newExcludeCredentials.push({
+                        "id": pageJSON.attestationOptions.excludeCredentials[i].id,
+                        "type": "public-key"
+                    });
+                }
+            }
+            pageJSON.attestationOptions["excludeCredentials"] = newExcludeCredentials;
+        }
+
         delete pageJSON.attestationOptions.excludeCredentials;
 
         // replace pubkeyCredParams with the list of algorithms we desire to upgrade to, so long as the server will actually accept them
