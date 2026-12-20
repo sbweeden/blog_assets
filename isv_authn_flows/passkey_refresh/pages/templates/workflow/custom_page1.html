@@ -173,6 +173,9 @@
     </style>
     <script type="text/javascript">
 
+        // Your OIDC client id
+        const OIDC_CLIENT_ID = "TO_BE_FILLED_IN";
+
         // couple of global vars for WebAuthn feature discovery - call performWebAuthnFeatureDiscovery (promise-based) to populate
         let isUVPAA = false;
         let isAutofillAvailable = false;
@@ -497,7 +500,6 @@
 
         function getAccessToken() {
             return new Promise((resolve, reject) => {
-                const oidc_client_id = "75c4d799-9052-4aa8-bd8f-f80e1f6e5f96";
                 const discoveryURL = getBaseURL() + '/oauth2/.well-known/openid-configuration';
                 const redirect_uri = getBaseURL();
                 let tokenEndpoint = null;
@@ -532,7 +534,7 @@
                             const codeChallenge = myencodingutil.bytesToB64u(new Uint8Array(digest));
                             const authUrl = new URL(authorizationEndpoint);
                             authUrl.searchParams.set("response_type", "code");
-                            authUrl.searchParams.set("client_id", oidc_client_id);
+                            authUrl.searchParams.set("client_id", OIDC_CLIENT_ID);
                             authUrl.searchParams.set("prompt", "none");
                             authUrl.searchParams.set("scope", "openid");
                             authUrl.searchParams.set("redirect_uri", redirect_uri);
@@ -567,7 +569,7 @@
                         // 5. Perform token exchange at token_endpoint
                         const tokenParams = new URLSearchParams();
                         tokenParams.set("grant_type", "authorization_code");
-                        tokenParams.set("client_id", oidc_client_id);
+                        tokenParams.set("client_id", OIDC_CLIENT_ID);
                         tokenParams.set("redirect_uri", redirect_uri);
                         tokenParams.set("code", authCode);
                         tokenParams.set("code_verifier", codeVerifier);
