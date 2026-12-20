@@ -35,7 +35,7 @@ ISV_TENANT=""             # e.g. mytenant.verify.ibm.com (hostname only, no http
 
 # Desired ordered list of COSE algorithm identifiers
 DESIRED_ALGS=(-36 -35 -257 -8 -7)
-#DESIRED_ALGS=(-257 -7)
+#DESIRED_ALGS=(-7 -257)
 
 # ---------------------------------------------------------------------------
 
