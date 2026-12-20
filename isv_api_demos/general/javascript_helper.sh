@@ -49,19 +49,49 @@
 #
 # Requires: bash, curl, jq
 #
-# NOTE: do not commit real credentials. Fill in the values below locally only.
+# NOTE: do not commit real credentials. Either fill in the values below locally
+# only, or leave them empty and define API_CLIENT_ID, API_CLIENT_SECRET and
+# ISV_TENANT in the .env file located in the same directory as this script.
+# Values defined in this script take precedence over the .env file.
 
 # ---------------------------------------------------------------------------
-# Configuration - fill these in
+# Configuration - fill these in (or leave empty to use the .env file)
 # ---------------------------------------------------------------------------
-CLIENT_ID=""              # Administrator API client id
-CLIENT_SECRET=""          # Administrator API client secret
-TENANT_HOST=""            # e.g. mytenant.verify.ibm.com (hostname only, no https://)
+API_CLIENT_ID=""          # Administrator API client id
+API_CLIENT_SECRET=""      # Administrator API client secret
+ISV_TENANT=""             # e.g. mytenant.verify.ibm.com (hostname only, no https://)
 THEME_ID="default"        # Default theme ID (can be overridden with -t / --theme)
 
 # ---------------------------------------------------------------------------
 
 set -euo pipefail
+
+ENV_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/.env"
+
+# Set the named variable from the .env file if it is currently empty/unset.
+# The file is parsed, not sourced, so its contents are never executed.
+load_env_default() {
+  local name="$1" line val q
+  local pattern="^[[:space:]]*(export[[:space:]]+)?${name}[[:space:]]*=(.*)$"
+  if [[ -n "${!name:-}" || ! -f "$ENV_FILE" ]]; then
+    return 0
+  fi
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ "$line" =~ $pattern ]] || continue
+    val="${BASH_REMATCH[2]}"
+    val="${val#"${val%%[![:space:]]*}"}"
+    val="${val%"${val##*[![:space:]]}"}"
+    q="${val:0:1}"
+    if [[ ${#val} -ge 2 && ( "$q" == '"' || "$q" == "'" ) && "${val: -1}" == "$q" ]]; then
+      val="${val:1:${#val}-2}"
+    fi
+    printf -v "$name" '%s' "$val"
+  done <"$ENV_FILE"
+}
+for _var in API_CLIENT_ID API_CLIENT_SECRET ISV_TENANT; do
+  load_env_default "$_var"
+done
 
 ASSET_TYPE="js"
 MAX_FILE_SIZE_BYTES=307200 # 300 KB limit for js templates
@@ -177,9 +207,9 @@ api_call() {
   )
   if [[ -n "$body" ]]; then
     args+=(--header 'Content-Type: application/json' --data-binary @-)
-    printf '%s' "$body" | curl "${args[@]}" "https://${TENANT_HOST}${path}"
+    printf '%s' "$body" | curl "${args[@]}" "https://${ISV_TENANT}${path}"
   else
-    curl "${args[@]}" "https://${TENANT_HOST}${path}"
+    curl "${args[@]}" "https://${ISV_TENANT}${path}"
   fi
 }
 
@@ -195,7 +225,7 @@ upload_file() {
     --form "file=@${file_path}" \
     --output "$RESPONSE_FILE" \
     --write-out '%{http_code}' \
-    "https://${TENANT_HOST}${path}"
+    "https://${ISV_TENANT}${path}"
 }
 
 # Fail with the API error message unless the HTTP status matches one of the
@@ -232,10 +262,10 @@ find_registration() {
 for cmd in curl jq; do
   command -v "$cmd" >/dev/null 2>&1 || die "'$cmd' is required but not installed"
 done
-[[ -n "$CLIENT_ID" && -n "$CLIENT_SECRET" && -n "$TENANT_HOST" ]] ||
-  die "CLIENT_ID, CLIENT_SECRET and TENANT_HOST must be set at the top of this script"
-[[ "$TENANT_HOST" != *"://"* && "$TENANT_HOST" != */* ]] ||
-  die "TENANT_HOST must be a hostname only (no scheme or path)"
+[[ -n "$API_CLIENT_ID" && -n "$API_CLIENT_SECRET" && -n "$ISV_TENANT" ]] ||
+  die "API_CLIENT_ID, API_CLIENT_SECRET and ISV_TENANT must be set at the top of this script or in $ENV_FILE"
+[[ "$ISV_TENANT" != *"://"* && "$ISV_TENANT" != */* ]] ||
+  die "ISV_TENANT must be a hostname only (no scheme or path)"
 
 RESPONSE_FILE=$(mktemp)
 AUTH_HEADER_FILE=$(mktemp)
@@ -248,9 +278,9 @@ echo
 # ---------------------------------------------------------------------------
 # 1. Obtain an admin access token (client_credentials)
 # ---------------------------------------------------------------------------
-echo "Requesting access token from ${TENANT_HOST} ..."
+echo "Requesting access token from ${ISV_TENANT} ..."
 TOKEN_STATUS=$(
-  jq -jn --arg id "$CLIENT_ID" --arg secret "$CLIENT_SECRET" \
+  jq -jn --arg id "$API_CLIENT_ID" --arg secret "$API_CLIENT_SECRET" \
     '"grant_type=client_credentials&client_id=\($id | @uri)&client_secret=\($secret | @uri)"' |
   curl --silent --show-error --tlsv1.2 --max-time "$CURL_TIMEOUT" \
     --request POST \
@@ -258,7 +288,7 @@ TOKEN_STATUS=$(
     --header 'Accept: application/json' \
     --data-binary @- \
     --output "$RESPONSE_FILE" --write-out '%{http_code}' \
-    "https://${TENANT_HOST}/v1.0/endpoint/default/token"
+    "https://${ISV_TENANT}/v1.0/endpoint/default/token"
 )
 if [[ "$TOKEN_STATUS" != "200" ]]; then
   detail=$(jq -r '[.error, .error_description] | map(select(. != null)) | join(": ")' \
@@ -272,7 +302,7 @@ printf 'Authorization: Bearer %s\n' "$ACCESS_TOKEN" >"$AUTH_HEADER_FILE"
 # ---------------------------------------------------------------------------
 # 2. Check existing custom static template registrations
 # ---------------------------------------------------------------------------
-echo "Checking registered custom '${ASSET_TYPE}' template files on ${TENANT_HOST} ..."
+echo "Checking registered custom '${ASSET_TYPE}' template files on ${ISV_TENANT} ..."
 STATUS=$(api_call GET "/v1.0/branding/registration/${ASSET_TYPE}")
 check_status "$STATUS" "Listing registered ${ASSET_TYPE} templates" 200
 
@@ -284,7 +314,7 @@ EXISTING_ENTRY=$(find_registration "$FILE_NAME")
 case "$OPERATION" in
   delete)
     if [[ -z "$EXISTING_ENTRY" ]]; then
-      echo "File '${FILE_NAME}' is not currently registered on ${TENANT_HOST}."
+      echo "File '${FILE_NAME}' is not currently registered on ${ISV_TENANT}."
       exit 0
     fi
     REVISION=$(jq -r '.id.revision // "unknown"' <<<"$EXISTING_ENTRY")
