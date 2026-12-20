@@ -27,7 +27,7 @@
             "name": "End",
             "position": {
                 "x": 200,
-                "y": 383
+                "y": 191
             },
             "taskType": "End"
         },
@@ -35,35 +35,6 @@
             "id": "node-5-ConditionPoint",
             "name": "IsFIDOLogin",
             "branches": [
-                {
-                    "next": {
-                        "node": "node-8-FetchUser",
-                        "connectionLabel": "Yes",
-                        "connectionWayPoints": [
-                            {
-                                "x": 263,
-                                "y": -191.59955118937168
-                            },
-                            {
-                                "x": 263,
-                                "y": -142.30969229217396
-                            }
-                        ]
-                    },
-                    "condition": {
-                        "type": "basic",
-                        "condition": [
-                            {
-                                "@context.isFIDOLogin@": [
-                                    {
-                                        "op": "eq",
-                                        "vl": "true"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
                 {
                     "next": {
                         "node": "node-10-Redirect",
@@ -78,11 +49,40 @@
                             },
                             {
                                 "x": 377,
-                                "y": 279.2799272004829
+                                "y": 120.27992720048289
                             },
                             {
                                 "x": 357,
-                                "y": 279.2799272004829
+                                "y": 120.27992720048289
+                            }
+                        ]
+                    }
+                },
+                {
+                    "next": {
+                        "node": "node-9-Function",
+                        "connectionLabel": "Yes",
+                        "connectionWayPoints": [
+                            {
+                                "x": 263,
+                                "y": -191.59955118937168
+                            },
+                            {
+                                "x": 263,
+                                "y": -144.30969229217396
+                            }
+                        ]
+                    },
+                    "condition": {
+                        "type": "basic",
+                        "condition": [
+                            {
+                                "@context.isFIDOLogin@": [
+                                    {
+                                        "op": "eq",
+                                        "vl": "true"
+                                    }
+                                ]
                             }
                         ]
                     }
@@ -138,19 +138,11 @@
                 "connectionWayPoints": [
                     {
                         "x": 263,
-                        "y": 201.69030770782604
+                        "y": 40.69030770782604
                     },
                     {
                         "x": 263,
-                        "y": 221.69030770782604
-                    },
-                    {
-                        "x": 263,
-                        "y": 221.2799272004829
-                    },
-                    {
-                        "x": 263,
-                        "y": 241.2799272004829
+                        "y": 82.27992720048289
                     }
                 ]
             },
@@ -161,63 +153,43 @@
             },
             "position": {
                 "x": 169,
-                "y": 125.69030770782604
+                "y": -35.30969229217396
             },
             "taskType": "Page"
         },
         {
-            "id": "node-8-FetchUser",
-            "name": "Fetch User",
-            "next": {
-                "node": "node-9-Function",
-                "connectionWayPoints": [
-                    {
-                        "x": 263,
-                        "y": -66.30969229217396
-                    },
-                    {
-                        "x": 263,
-                        "y": -6.309692292173963
-                    }
-                ]
-            },
-            "input": {
-                "userid": "@idsuser.AZN_CRED_PRINCIPAL_NAME@"
-            },
-            "output": [
-                "user"
-            ],
-            "position": {
-                "x": 169,
-                "y": -142.30969229217396
-            },
-            "taskType": "FetchUser"
-        },
-        {
             "id": "node-9-Function",
-            "name": "Lookup FIDO Registration",
+            "name": "FIDO Reg Properties",
             "next": {
                 "node": "node-7-Page",
                 "connectionWayPoints": [
                     {
                         "x": 263,
-                        "y": 69.69030770782604
+                        "y": -68.30969229217396
                     },
                     {
                         "x": 263,
-                        "y": 125.69030770782604
+                        "y": -48.30969229217396
+                    },
+                    {
+                        "x": 263,
+                        "y": -55.30969229217396
+                    },
+                    {
+                        "x": 263,
+                        "y": -35.30969229217396
                     }
                 ]
             },
             "input": {
-                "inputData": "statements:\n    # Determine if the user logged in with FIDO\n    - debug: '\"Current context info: \" + jsonToString({ \"ctx\": ctx, \"idsuser\": idsuser, \"user\": user})'\n    - context: >\n        fidoRegistration := user.getFIDO2RegistrationByID(idsuser.ff_fido2_id)\n    - debug: '\"fidoRegistration: \" + jsonToString(context.fidoRegistration)'\n    - return: >\n        {\n            \"username\": idsuser.preferred_username,\n            \"fidoRegistration\": context.fidoRegistration\n        }"
+                "inputData": "statements:\n    #\n    # Retrieve properties of the users FIDO registration and return to the page\n    # for processing. Ideally we would only return the metadata information and algorithm\n    # but as we cannot CBOR decode the credentialPublicKey in CEL, for now I just return\n    # the registration ID and let the client page retrieve the registration from there\n    # and deocde the registration. There is also an issue with returning and parsing\n    # JSON that contains newline characeters (which the fidoRegistration can if there is\n    # x5c certificate strings in metadata - see VDEV-359445) so for now it is also safer \n    # to just return the registration ID.\n    #\n    # If we decide later to retrieve and return the registration itself, precede\n    # this function task with a FetchUser task, based on the attribute @idsuser.AZN_CRED_PRINCIPAL_NAME@\n    #\n#    - debug: '\"Current context info: \" + jsonToString({ \"ctx\": ctx, \"idsuser\": idsuser, \"user\": user})'\n#    - context: >\n#        fidoRegistration := user.getFIDO2RegistrationByID(idsuser.ff_fido2_id)\n#    - debug: '\"fidoRegistration: \" + jsonToString(context.fidoRegistration)'\n    - return: >\n        {\n            \"username\": idsuser.preferred_username,\n            \"fidoRegistrationID\": idsuser.ff_fido2_id\n        }"
             },
             "output": [
                 "JSON"
             ],
             "position": {
                 "x": 169,
-                "y": -6.309692292173963
+                "y": -144.30969229217396
             },
             "taskType": "Function"
         },
@@ -229,11 +201,19 @@
                 "connectionWayPoints": [
                     {
                         "x": 263,
-                        "y": 317.2799272004829
+                        "y": 158.2799272004829
                     },
                     {
                         "x": 263,
-                        "y": 383
+                        "y": 178.2799272004829
+                    },
+                    {
+                        "x": 263,
+                        "y": 171
+                    },
+                    {
+                        "x": 263,
+                        "y": 191
                     }
                 ]
             },
@@ -243,11 +223,11 @@
             },
             "position": {
                 "x": 169,
-                "y": 241.2799272004829
+                "y": 82.27992720048289
             },
             "taskType": "Redirect"
         }
     ],
     "reference": "passkeyrefresh",
-    "propertiesSchemaVersion": 5.3
+    "propertiesSchemaVersion": 5.4
 }
