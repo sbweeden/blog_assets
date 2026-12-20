@@ -119,7 +119,7 @@
                 ]
             },
             "input": {
-                "inputData": "statements:\n    # Determine if the user logged in with FIDO\n    #- debug: '\"Current context info: \" + jsonToString({ \"ctx\": ctx, \"idsuser\": idsuser, \"user\": user})'\n    - return: >\n        {\n            \"isFIDOLogin\": (has(idsuser.ff_fido2_id) ? \"true\" : \"false\"),\n        }"
+                "inputData": "statements:\n    # Determine if the user logged in with FIDO\n    #- debug: '\"Current context info: \" + jsonToString({ \"ctx\": ctx, \"idsuser\": idsuser, \"user\": user})'\n    - context: >\n       postUrl := has(ctx.Target) && ctx.Target != \"\" ? ctx.Target : \"https://\" + ctx.__tenantid + \"/usc\"\n    - context: >\n       postUrl = context.postUrl.startsWith(\"/\") ? \"https://\" + ctx.__tenantid + context.postUrl : context.postUrl\n    - return: >\n        {\n            \"isFIDOLogin\": (has(idsuser.ff_fido2_id) ? \"true\" : \"false\"),\n            \"post_url\": context.postUrl\n        }"
             },
             "output": [
                 "JSON"
@@ -195,7 +195,7 @@
         },
         {
             "id": "node-10-Redirect",
-            "name": "RedirectToHome",
+            "name": "RedirectToTarget",
             "next": {
                 "node": "node-4-End",
                 "connectionWayPoints": [
@@ -218,7 +218,7 @@
                 ]
             },
             "input": {
-                "redirectUrl": "https://sweeden.dev.verify.ibmcloudsecurity.com/usc/settings/security",
+                "redirectUrl": "@context.post_url@",
                 "actionRequired": false
             },
             "position": {
