@@ -29,10 +29,10 @@ let toBeUpgradedAlgorithmIds = [
 
 // whitelist of AAGUIDs of authenticators that are known to support something upgradable
 let upgradeableAAGUIDs = [
-    "DEADBEEF-0000-0000-0000-DEADBEEF0000", // FIDONT virtual authenticator
-    "EE882879-721C-4913-9775-3DFCCE97072A", // YubiKey 5 Series
-    "531126D6-E717-415C-9320-3D9AA6981239", // Dashlane
-    "BADA5566-A7AA-401F-BD96-45619A55120D" // 1Password
+    "deadbeef-0000-0000-0000-deadbeef0000", // FIDONT virtual authenticator
+    "ee882879-721c-4913-9775-3dfcce97072a", // YubiKey 5 Series
+    "531126d6-e717-415c-9320-3d9aa6981239", // Dashlane
+    "bada5566-a7aa-401f-bd96-45619a55120d" // 1Password
 ];
 
 // mapping of COSE algorithm identifiers to their text description
@@ -277,7 +277,7 @@ function shouldRefresh(reg, pageJSON) {
     // new algorithm, then we should upgrade
     let result = false;
     if (toBeUpgradedAlgorithmIds.indexOf(pageJSON.credentialPublicKeyAttributes.alg) >= 0) {
-        if (upgradeableAAGUIDs.indexOf(pageJSON.credentialPublicKeyAttributes.aaguid.toUpperCase()) >= 0) {
+        if (upgradeableAAGUIDs.indexOf(pageJSON.credentialPublicKeyAttributes.aaguid.toLowerCase()) >= 0) {
             result = true;
         } else {
             debugLog("Current credential aaguid {"+pageJSON.credentialPublicKeyAttributes.aaguid+"} not in upgradeableAAGUIDs");    
