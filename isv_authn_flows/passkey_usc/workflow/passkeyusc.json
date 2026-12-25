@@ -1,0 +1,194 @@
+{
+    "model": [
+        {
+            "id": "node-1-Start",
+            "name": "Start",
+            "next": {
+                "node": "node-6-Function",
+                "connectionWayPoints": [
+                    {
+                        "x": 263,
+                        "y": -388.125
+                    },
+                    {
+                        "x": 263,
+                        "y": -346.05529495671533
+                    }
+                ]
+            },
+            "position": {
+                "x": 200,
+                "y": -428.125
+            },
+            "taskType": "Start"
+        },
+        {
+            "id": "node-4-End",
+            "name": "End",
+            "position": {
+                "x": 200,
+                "y": -28
+            },
+            "taskType": "End"
+        },
+        {
+            "id": "node-5-ConditionPoint",
+            "name": "IsAuthenticated",
+            "branches": [
+                {
+                    "next": {
+                        "node": "node-11-Redirect",
+                        "connectionWayPoints": [
+                            {
+                                "x": 287,
+                                "y": -215.59955118937168
+                            },
+                            {
+                                "x": 421,
+                                "y": -215.59955118937168
+                            }
+                        ]
+                    }
+                },
+                {
+                    "next": {
+                        "node": "node-7-Page",
+                        "connectionLabel": "Yes",
+                        "connectionWayPoints": [
+                            {
+                                "x": 263,
+                                "y": -191.59955118937168
+                            },
+                            {
+                                "x": 263,
+                                "y": -171.59955118937168
+                            },
+                            {
+                                "x": 263,
+                                "y": -172.30969229217396
+                            },
+                            {
+                                "x": 263,
+                                "y": -152.30969229217396
+                            }
+                        ]
+                    },
+                    "condition": {
+                        "type": "basic",
+                        "condition": [
+                            {
+                                "@context.userAuthenticated@": [
+                                    {
+                                        "op": "eq",
+                                        "vl": "true"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ],
+            "position": {
+                "x": 239,
+                "y": -239.59955118937168
+            },
+            "taskType": "ConditionPoint"
+        },
+        {
+            "id": "node-6-Function",
+            "name": "discoverLoginProperties",
+            "next": {
+                "node": "node-5-ConditionPoint",
+                "connectionWayPoints": [
+                    {
+                        "x": 263,
+                        "y": -270.05529495671533
+                    },
+                    {
+                        "x": 263,
+                        "y": -250.05529495671533
+                    },
+                    {
+                        "x": 263,
+                        "y": -259.5995511893717
+                    },
+                    {
+                        "x": 263,
+                        "y": -239.59955118937168
+                    }
+                ]
+            },
+            "input": {
+                "inputData": "statements:\n    - debug: '\"Current context info: \" + jsonToString({ \"ctx\": ctx, \"idsuser\": idsuser, \"user\": user})'\n    - context: >\n        theme := has(ctx.themeId) ? ctx.themeId : ''\n    - return: >\n        {\n            \"userAuthenticated\": (has(idsuser.uid) ? \"true\" : \"false\"),\n            \"username\": (has(idsuser.preferred_username) ? idsuser.preferred_username : ((has(idsuser.AZN_CRED_PRINCIPAL_NAME) ? idsuser.AZN_CRED_PRINCIPAL_NAME : \"unauthenticated\"))),\n            \"loginUrl\": \"https://\" + ctx.__tenantid + \"/idaas/mtfim/sps/idaas/login?runtime=true&themeId=\" + context.theme + \"&workflowLaunched=true\"\n        }\n"
+            },
+            "output": [
+                "JSON"
+            ],
+            "position": {
+                "x": 169,
+                "y": -346.05529495671533
+            },
+            "taskType": "Function"
+        },
+        {
+            "id": "node-7-Page",
+            "name": "USCPage",
+            "next": {
+                "node": "node-4-End",
+                "connectionWayPoints": [
+                    {
+                        "x": 263,
+                        "y": -76.30969229217396
+                    },
+                    {
+                        "x": 263,
+                        "y": -28
+                    }
+                ]
+            },
+            "input": {
+                "themeId": "72a62229-ad61-4f4a-8d9e-1c388bb25921",
+                "templateName": "custom_page1",
+                "actionRequired": false
+            },
+            "position": {
+                "x": 169,
+                "y": -152.30969229217396
+            },
+            "taskType": "Page"
+        },
+        {
+            "id": "node-11-Redirect",
+            "name": "RedirectForLogin",
+            "next": {
+                "node": "node-6-Function",
+                "connectionLabel": "Check logged in again",
+                "connectionWayPoints": [
+                    {
+                        "x": 515,
+                        "y": -253.59955118937168
+                    },
+                    {
+                        "x": 515,
+                        "y": -308.05529495671533
+                    },
+                    {
+                        "x": 357,
+                        "y": -308.05529495671533
+                    }
+                ]
+            },
+            "input": {
+                "redirectUrl": "@context.loginUrl@",
+                "actionRequired": true
+            },
+            "position": {
+                "x": 421,
+                "y": -253.59955118937168
+            },
+            "taskType": "Redirect"
+        }
+    ],
+    "reference": "passkeyusc",
+    "propertiesSchemaVersion": 5.2
+}
