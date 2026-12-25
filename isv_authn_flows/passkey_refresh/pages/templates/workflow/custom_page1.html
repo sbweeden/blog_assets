@@ -174,7 +174,8 @@
     <script type="text/javascript">
 
         // Your OIDC client id
-        const OIDC_CLIENT_ID = "TO_BE_FILLED_IN";
+        //const OIDC_CLIENT_ID = "TO_BE_FILLED_IN";
+	const OIDC_CLIENT_ID = "397c7f75-9131-4655-965d-f7dafb9e72f8";
 
         // couple of global vars for WebAuthn feature discovery - call performWebAuthnFeatureDiscovery (promise-based) to populate
         let isUVPAA = false;
@@ -192,7 +193,7 @@
         // algorithms that ISV supports that we allow upgrading to
         // -8 really shouldn't be in this list but if included it allows testing with a yubikey
         const upgradeCredentialAlgorithmsIds = [
-            /* -57, -56, -50, -49, -48, */ -36, -35
+            /* -57, -56, -50, -49, -48, */ -36, -35, -7
         ];
 
         // algorithms in this list are considered sub-par and should be updraded if possible
@@ -205,7 +206,8 @@
 //            "ee882879-721c-4913-9775-3dfcce97072a", // YubiKey 5 Series - only include if -8 in upgradeCredentialAlgorithmsIds
             "deadbeef-0000-0000-0000-deadbeef0000", // FIDONT virtual authenticator
             "531126d6-e717-415c-9320-3d9aa6981239", // Dashlane
-            "bada5566-a7aa-401f-bd96-45619a55120d" // 1Password
+            "bada5566-a7aa-401f-bd96-45619a55120d", // 1Password
+            "fbfc3007-154e-4ecc-8c0b-6e020557d7bd" // Apple passwords for testing
         ];
 
         // mapping to human-friendly names of COSE algorithm IDs
@@ -621,7 +623,7 @@
                 // global accessToken is already set now
 
                 return fetch(
-                    getBaseURL() + '/v2.0/factors/fido2/relyingparties/'+rpUuid+'/attestation/options',
+                    getBaseURL() + '/v2.0/factors/fido2/relyingparties/'+encodeURIComponent(rpUuid)+'/attestation/options',
                     {
                         method: "POST",
                         headers: {
@@ -749,7 +751,7 @@
                 console.log("Final attestationResponseObject: " + JSON.stringify(attestationResponseObject));
 
                 return fetch(
-                    getBaseURL() + '/v2.0/factors/fido2/relyingparties/'+rpUuid+'/attestation/result',
+                    getBaseURL() + '/v2.0/factors/fido2/relyingparties/'+encodeURIComponent(rpUuid)+'/attestation/result',
                     {
                         method: "POST",
                         headers: {
@@ -779,7 +781,7 @@
                 // I did consider disabling it, but it shouldn't be used again
                 console.log("Deleting old passkey registration: " + fidoRegistration.id);
                 return fetch(
-                    getBaseURL() + '/v2.0/factors/fido2/registrations/' + fidoRegistration.id,
+                    getBaseURL() + '/v2.0/factors/fido2/registrations/' + encodeURIComponent(fidoRegistration.id),
                     {
                         method: "DELETE",
                         headers: {
@@ -877,7 +879,7 @@
                 // global accessToken is already set now
                 // get the registration
                 return fetch(
-                    getBaseURL() + '/v2.0/factors/fido2/registrations/' + fidoRegistrationID,
+                    getBaseURL() + '/v2.0/factors/fido2/registrations/' + encodeURIComponent(fidoRegistrationID),
                     {
                         method: "GET",
                         headers: {
